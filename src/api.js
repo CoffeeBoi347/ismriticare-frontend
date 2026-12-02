@@ -1,0 +1,133 @@
+// Thin client for the iSmritiCare FastAPI backend.
+// Auth stays with Supabase (supabase-js keeps the session fresh); every request just
+// forwards the current access token as a Bearer header. The backend verifies it.
+import { supabase } from './supabase'
+
+const API_BASE = (import.meta.env.VITE_API_URL || '/api/v1').replace(/\/$/, '')
+
+export class ApiError extends Error {
+  constructor(status, code, message, details = [], requestId = null) {
+    super(message)
+    this.status = status
+    this.code = code
+    this.details = details
+    this.requestId = requestId
+  }
+}
+
+export const newKey = () =>
+  globalThis.crypto?.randomUUID?.() ||
+  `k-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
+
+async function accessToken() {
+  if (!supabase) return null
+  const { data } = await supabase.auth.getSession()
+  return data.session?.access_token || null
+}
+
+export async function request(path, { method = 'GET', body, query, idempotencyKey } = {}) {
+  const headers = { Accept: 'application/json' }
+  const token = await accessToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
+
+  let url = API_BASE + path
+  if (query) {
+    const params = new URLSearchParams()
+    Object.entries(query).forEach(([k, v]) => {
+      if (v === undefined || v === null || v === '') return
+      if (Array.isArray(v)) v.forEach((item) => params.append(k, item))
+      else params.append(k, String(v))
+    })
+    const qs = params.toString()
+    if (qs) url += `?${qs}`
+  }
+
+  let res
+  try {
+    res = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', 'Cannot reach the iSmritiCare server. Is the backend running?')
+  }
+  if (res.status === 204) return null
+
+  let json = null
+  try { json = await res.json() } catch { /* non-JSON body */ }
+  if (!res.ok) {
+    const e = json?.error || {}
+    throw new ApiError(res.status, e.code || 'HTTP_ERROR', e.message || `Request failed (${res.status}).`, e.details || [], e.request_id)
+  }
+  return json?.data ?? json
+}
+
+/** Human-readable message including field-level validation details. */
+export function errorText(error) {
+  if (!error) return ''
+  if (!(error instanceof ApiError)) return error.message || 'Something went wrong.'
+  const fields = (error.details || []).filter((d) => d.field).map((d) => `${d.field}: ${d.issue}`)
+  return fields.length ? `${error.message} (${fields.join('; ')})` : error.message
+}
+
+const enc = encodeURIComponent
+
+export const api = {
+  // account
+  me: () => request('/auth/me'),
+  updateMe: (body) => request('/auth/me', { method: 'PATCH', body }),
+  consultants: () => request('/consultants'),
+
+  // patients
+  listPatients: (query) => request('/patients', { query: { limit: 100, ...query } }),
+  getPatient: (id) => request(`/patients/${enc(id)}`),
+  createPatient: (body) => request('/patients', { method: 'POST', body }),
+  updatePatient: (id, body) => request(`/patients/${enc(id)}`, { method: 'PATCH', body }),
+  team: (id) => request(`/patients/${enc(id)}/team`),
+  updateMyRelationship: (id, relationship_label) =>
+    request(`/patients/${enc(id)}/caregivers/me`, { method: 'PATCH', body: { relationship_label } }),
+  assignConsultant: (id, consultant_user_id) =>
+    request(`/patients/${enc(id)}/consultants`, { method: 'POST', body: { consultant_user_id } }),
+
+  // consent
+  consents: (patientId) => request(`/patients/${enc(patientId)}/consents`),
+  recordConsent: (body) => request('/consents', { method: 'POST', body }),
+
+  // daily monitoring
+  listLogs: (patientId, query) => request(`/patients/${enc(patientId)}/daily-logs`, { query }),
+  createLog: (patientId, body, idempotencyKey) =>
+    request(`/patients/${enc(patientId)}/daily-logs`, { method: 'POST', body, idempotencyKey }),
+  trends: (patientId, query) => request(`/patients/${enc(patientId)}/trends`, { query }),
+
+  // escalations
+  escalations: (patientId, query) => request(`/patients/${enc(patientId)}/escalations`, { query }),
+  acknowledge: (id, note) => request(`/escalations/${enc(id)}/acknowledge`, { method: 'POST', body: { note } }),
+  resolve: (id, outcome_code, note) =>
+    request(`/escalations/${enc(id)}/resolve`, { method: 'POST', body: { outcome_code, note } }),
+
+  // assistant
+  conversations: (patientId) => request('/assistant/conversations', { query: { patient_id: patientId, limit: 20 } }),
+  createConversation: (patient_id, language) =>
+    request('/assistant/conversations', { method: 'POST', body: { patient_id, language } }),
+  conversation: (id) => request(`/assistant/conversations/${enc(id)}`, { query: { limit: 100 } }),
+  ask: (conversationId, message, language, idempotencyKey) =>
+    request(`/assistant/conversations/${enc(conversationId)}/messages`, {
+      method: 'POST', body: { message, language }, idempotencyKey,
+    }),
+
+  // consultant
+  dashboard: () => request('/consultant/dashboard'),
+  consultantPatients: (query) => request('/consultant/patients', { query: { limit: 100, ...query } }),
+  timeline: (patientId) => request(`/consultant/patients/${enc(patientId)}/timeline`, { query: { limit: 30 } }),
+  reviews: (query) => request('/consultant/reviews', { query: { limit: 50, ...query } }),
+  review: (id) => request(`/consultant/reviews/${enc(id)}`),
+  decide: (id, decision, note) =>
+    request(`/consultant/reviews/${enc(id)}/decision`, { method: 'POST', body: { decision, note } }),
+
+  // care plans
+  carePlans: (patientId, status = 'current') => request(`/patients/${enc(patientId)}/care-plans`, { query: { status } }),
+  createCarePlan: (patientId, body) => request(`/patients/${enc(patientId)}/care-plans`, { method: 'POST', body }),
+  approvePlan: (id, expected_version, approval_note) =>
+    request(`/care-plans/${enc(id)}/approve`, { method: 'POST', body: { expected_version, approval_note } }),
+  rejectPlan: (id, expected_version, reason) =>
+    request(`/care-plans/${enc(id)}/reject`, { method: 'POST', body: { expected_version, reason } }),
+}
