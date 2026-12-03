@@ -100,6 +100,11 @@ function traceStates(r, hi) {
   if (p.gate === 'block') return [{ state: 'warn', note: T(hi, 'Unsafe request', 'असुरक्षित अनुरोध') }, skip(T(hi, 'AI not called', 'AI को नहीं भेजा')), skip(''), skip('')]
   const gate = { state: 'done', note: T(hi, 'No red flags', 'कोई गंभीर संकेत नहीं') }
   if (p.reason === 'ai_unavailable') return [gate, { state: 'stop', note: T(hi, 'Service unavailable', 'सेवा उपलब्ध नहीं') }, skip(''), skip('')]
+  if (p.reason === 'saved_answer') {
+    return [gate, { state: 'warn', note: T(hi, 'Live AI offline', 'लाइव AI बंद') },
+      { state: 'done', note: T(hi, 'Verified earlier', 'पहले जाँचा गया') },
+      { state: 'done', note: T(hi, 'Saved answer', 'सहेजा उत्तर') }]
+  }
   const retrieve = { state: 'done', note: T(hi, 'Approved texts', 'स्वीकृत ग्रंथ') }
   if (['low_retrieval_score', 'no_relevant_sources', 'no_index'].includes(p.reason)) {
     return [gate, { state: 'warn', note: T(hi, 'Nothing relevant found', 'कुछ प्रासंगिक नहीं मिला') }, skip(''),

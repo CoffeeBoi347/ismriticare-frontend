@@ -470,3 +470,16 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible, select:focus-vi
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* Saved answer (live AI offline): clearly marked, before the answer text */
+.saved-note {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--haldi);
+  background: var(--haldi-soft);
+  color: #5a4006;
+  border-radius: 0 8px 8px 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+:root[data-theme='dark'] .saved-note { background: rgba(232, 163, 23, 0.12); color: #f3d79a; }
