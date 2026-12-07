@@ -55,6 +55,11 @@ an approved evening-routine plan, sleep improving afterwards, and a fall still i
 
 Mock AI tricks (backend `AI_MOCK=true`): include `#abstain`, `#unsupported`, `#block` or `#down` in a question.
 
+## Print tools and guided tour
+The caregiver **Reports** page offers a weekly care report, a one-page doctor-visit summary, an emergency information sheet, and four wallet-size QR “Find me” cards. These are frontend-only print views: they reuse existing API data, are formatted for browser printing or Save as PDF, and do not save contact edits or patient data in local storage. The Vaidya patient record also has a **Print summary** action.
+
+Use **Take the tour** in the workspace header to restart the role-specific, seven-step tour. Demo accounts ending in `@ismriticare.demo` see it automatically once per account.
+
 ## Production build
 ```bash
 VITE_API_URL=https://your-backend.example.com/api/v1 npm run build   # output in dist/
@@ -69,8 +74,11 @@ Add the deployed frontend URL to `FRONTEND_ORIGINS` in the backend `.env`.
 | `src/labels.js` | bilingual labels for backend enums (must match backend `clinical/policy.py`) |
 | `src/App.jsx` | landing page, sign-in, role routing |
 | `src/caregiver.jsx` | overview, profiles/care team/consent, check-in, assistant, reports |
-| `src/consultant.jsx` | dashboard, review queue, patient record, care plans |
+| `src/consultant.jsx` | dashboard, review queue, patient record, care plans and print summary |
+| `src/print.jsx` | QR card, emergency sheet, weekly and doctor-visit print views |
+| `src/reportData.js` | pure helpers for date ranges and report aggregation |
+| `src/tour.jsx` | accessible, role-specific guided tour |
 | `src/viz.jsx` | 14-day trend chart, safety-pipeline trace, success mark |
 | `src/live.css` | styles for the connected components, animations, mobile tab bar (light + dark) |
 
-Not built yet: PDF reports (backend P1), profile photos (removed: they were browser-only and never saved), inviting a second caregiver to a patient.
+Not built yet: profile photos (removed: they were browser-only and never saved), inviting a second caregiver to a patient.

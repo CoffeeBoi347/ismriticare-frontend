@@ -6,6 +6,9 @@ import { Empty, ErrorNote, Icon, PatientSelector, Pill, Sidebar, Skeleton, Works
 import { SuccessMark, TrendChart } from './viz'
 
 import { AssessmentSummary, PatientAssessments } from './assessments'
+import PrintWorkspace from './print'
+import { GuidedTour } from './tour'
+import { useGuidedTour } from './tourState'
 
 const REVIEW_KIND = { escalation: 'Escalation', abstention: 'Unanswered question', assessment: 'Assessment change' }
 const NAV = [['overview', 'home', 'Overview'], ['reviews', 'bell', 'Review queue'], ['patients', 'user', 'Patients'], ['plans', 'check', 'Care plans'], ['reports', 'report', 'Reports']]
@@ -13,6 +16,7 @@ const NAV = [['overview', 'home', 'Overview'], ['reviews', 'bell', 'Review queue
 export default function ConsultantApp({ me, language, setLanguage, goHome, onSignOut, setNotifications }) {
   const [active, setActive] = useState('overview')
   const [patientId, setPatientId] = useState(null)
+  const [tourOpen, setTourOpen] = useGuidedTour(me)
   const patients = useLoad(() => api.consultantPatients(), me.user_id)
   const reviews = useLoad(() => api.reviews().then((page) => {
     setNotifications(page.items.map((r) => ({
@@ -28,7 +32,7 @@ export default function ConsultantApp({ me, language, setLanguage, goHome, onSig
 
   const list = patients.data?.items || []
   const selectedId = list.some((p) => p.patient_id === patientId) ? patientId : list[0]?.patient_id ?? null
-  const header = { profileName: me.full_name || me.email || 'Vaidya', profileRole: 'Vaidya' }
+  const header = { profileName: me.full_name || me.email || 'Vaidya', profileRole: 'Vaidya', onTour: () => setTourOpen(true) }
   const openRecord = (id) => { setPatientId(id); setActive('record') }
   const shared = { me, header, list, patients, reviews, dashboard, refreshAll, openRecord, setActive, selectedId, setPatientId }
 
@@ -36,11 +40,12 @@ export default function ConsultantApp({ me, language, setLanguage, goHome, onSig
   if (active === 'overview') body = <Overview {...shared} />
   else if (active === 'reviews') body = <ReviewQueue {...shared} />
   else if (active === 'patients') body = <Patients {...shared} />
-  else if (active === 'record') body = selectedId ? <PatientRecord key={selectedId} {...shared} patientId={selectedId} /> : <Patients {...shared} />
+  else if (active === 'record') body = selectedId ? <PatientRecord key={selectedId} {...shared} patientId={selectedId} openPrintSummary={() => setActive('print-summary')} /> : <Patients {...shared} />
+  else if (active === 'print-summary') body = selectedId ? <PrintWorkspace type="doctor" patientId={selectedId} me={me} hi={language === 'hi'} role="consultant" onBack={() => setActive('record')} /> : <Patients {...shared} />
   else if (active === 'plans') body = <Plans {...shared} />
   else body = <><WorkspaceHeader title="Reports" subtitle="PDF summaries are planned for the next milestone" {...header} /><Empty>Reports are coming soon. Use patient records and timelines for now.</Empty></>
 
-  return <div className="workspace consultant-workspace"><Sidebar items={NAV} active={active === 'record' ? 'patients' : active} setActive={setActive} language={language} setLanguage={setLanguage} goHome={goHome} onSignOut={onSignOut} /><main className="workspace-main"><div className="view-anim" key={`${active}:${selectedId}`}>{body}</div></main></div>
+  return <div className="workspace consultant-workspace"><Sidebar items={NAV} active={active === 'record' || active === 'print-summary' ? 'patients' : active} setActive={setActive} language={language} setLanguage={setLanguage} goHome={goHome} onSignOut={onSignOut} /><main className="workspace-main"><div className="view-anim" key={`${active}:${selectedId}`}>{body}</div></main>{tourOpen && <GuidedTour role="consultant" active={active} setActive={setActive} language={language} onClose={() => setTourOpen(false)} />}</div>
 }
 
 /* ------------------------------------------------------------------ overview */
@@ -71,7 +76,7 @@ function ReviewQueue({ header, reviews, refreshAll }) {
   const items = reviews.data?.items || []
   const current = items.some((r) => r.review_id === chosen) ? chosen : items[0]?.review_id ?? null
   return <>
-    <WorkspaceHeader title="Review queue" subtitle="Red flags, questions the AI couldn't answer safely, and worrying assessment changes" {...header} />
+    <div data-tour="review-queue"><WorkspaceHeader title="Review queue" subtitle="Red flags, questions the AI couldn't answer safely, and worrying assessment changes" {...header} /></div>
     <ErrorNote error={reviews.error} onRetry={reviews.reload} />
     {reviews.data && !items.length ? <div className="panel live-center"><SuccessMark /><h2>All caught up</h2><p>Nothing is waiting for your review.</p></div> : <div className="live-review-layout">
       <div className="live-review-list">{items.map((r) => <button key={r.review_id} className={`${current === r.review_id ? 'active' : ''} sev-${r.severity || 'none'}`} onClick={() => setChosen(r.review_id)}>
@@ -132,7 +137,7 @@ function LogSummary({ log }) {
 /* ------------------------------------------------------------------ patients */
 function Patients({ header, list, patients, openRecord }) {
   return <>
-    <WorkspaceHeader title="Assigned patients" subtitle={`${list.length} patient(s) under your supervision`} {...header} />
+    <div data-tour="patient-list"><WorkspaceHeader title="Assigned patients" subtitle={`${list.length} patient(s) under your supervision`} {...header} /></div>
     <ErrorNote error={patients.error} onRetry={patients.reload} />
     {patients.loading && !patients.data && <Skeleton variant="panel" />}
     {patients.data && !list.length && <Empty>No patients assigned yet. Caregivers assign a Vaidya from their Care profiles page.</Empty>}
@@ -140,7 +145,7 @@ function Patients({ header, list, patients, openRecord }) {
   </>
 }
 
-function PatientRecord({ header, patientId, setActive, setPatientId, refreshAll }) {
+function PatientRecord({ header, patientId, setActive, setPatientId, refreshAll, openPrintSummary }) {
   const patient = useLoad(() => api.getPatient(patientId), patientId)
   const days = lastDays(14)
   const logs = useLoad(() => api.listLogs(patientId, { from: days[0], limit: 31 }), patientId)
@@ -161,16 +166,16 @@ function PatientRecord({ header, patientId, setActive, setPatientId, refreshAll 
   return <>
     <WorkspaceHeader title={p?.full_name || 'Patient record'} subtitle={p ? `${p.age_years != null ? `${p.age_years} years` : 'Age not recorded'} • ${p.sex.replace('_', ' ')}` : ''} {...header} />
     <ErrorNote error={patient.error || error} onRetry={patient.error ? patient.reload : undefined} />
-    <div className="live-actions"><button className="secondary-btn" onClick={() => setActive('patients')}>← All patients</button><button className="primary-btn" onClick={() => { setPatientId(patientId); setActive('plans') }}>Care plans <Icon name="arrow" size={16} /></button></div>
-    <section className="panel live-section">
+    <div className="live-actions"><button className="secondary-btn" onClick={() => setActive('patients')}>← All patients</button><button className="secondary-btn" data-tour="doctor-summary" onClick={openPrintSummary}><Icon name="report" size={16} /> Print summary</button><button className="primary-btn" onClick={() => { setPatientId(patientId); setActive('plans') }}>Care plans <Icon name="arrow" size={16} /></button></div>
+    <section className="panel live-section" data-tour="vaidya-trend">
       <span className="eyebrow">Last 14 days</span>
       {!logs.data ? <Skeleton variant="chart" /> : logs.data.items.length
         ? <TrendChart days={days} logs={logs.data.items} escalations={escalations.data?.items || []} planApprovedAt={plans.data?.[0]?.approved_at} />
         : <Empty>No check-ins in the last two weeks.</Empty>}
     </section>
-    <PatientAssessments patientId={patientId} />
+    <div data-tour="record-assessments"><PatientAssessments patientId={patientId} /></div>
     <div className="live-record">
-      <section className="panel live-section">
+      <section className="panel live-section" data-tour="record-profile">
         <span className="eyebrow">Profile</span>
         {!p ? <Skeleton variant="panel" /> : <>
           {row('Conditions', p.conditions.join(', '))}
@@ -233,7 +238,7 @@ function Plans({ header, list, selectedId, setPatientId, refreshAll }) {
     <ErrorNote error={error || current.error || proposed.error} />
     <div className="live-actions"><button className="primary-btn" onClick={() => setCreating(true)} disabled={creating}><Icon name="plus" size={16} /> New plan</button></div>
     {creating && <PlanForm key={selectedId} patientId={selectedId} basedOn={current.data?.[0]?.plan_id} onCancel={() => setCreating(false)} onCreated={() => { setCreating(false); reload() }} />}
-    <div className="live-record">
+    <div className="live-record" data-tour="care-plan-approval">
       <section className="panel live-section">
         <span className="eyebrow">Proposed — needs approval</span>
         {proposed.data && !proposed.data.length && <Empty>No proposed plans.</Empty>}

@@ -9,6 +9,9 @@ import {
 import { Empty, ErrorNote, Icon, PatientSelector, Pill, Sidebar, Skeleton, WorkspaceHeader } from './ui'
 import { SafetyTrace, SuccessMark, TrendChart } from './viz'
 import { AssessmentsPage } from './assessments'
+import PrintWorkspace from './print'
+import { GuidedTour } from './tour'
+import { useGuidedTour } from './tourState'
 
 const T = (hi, en, hindi) => (hi ? hindi : en)
 
@@ -16,6 +19,7 @@ export default function CaregiverApp({ me, refreshMe, language, savedLanguage, s
   const hi = language === 'hi'
   const [active, setActive] = useState('overview')
   const [chosenId, setChosenId] = useState(null)
+  const [tourOpen, setTourOpen] = useGuidedTour(me)
   const patients = useLoad(() => api.listPatients(), me.user_id)
   const list = patients.data?.items || []
   const selectedPatientId = list.some((p) => p.patient_id === chosenId) ? chosenId : list[0]?.patient_id ?? null
@@ -33,7 +37,7 @@ export default function CaregiverApp({ me, refreshMe, language, savedLanguage, s
   }), selectedPatientId && `${selectedPatientId}:${savedLanguage || me.preferred_language}`)
 
   const profileName = me.full_name || me.email || me.phone || T(hi, 'Caregiver', 'देखभालकर्ता')
-  const header = { profileName, profileRole: T(hi, 'Caregiver', 'देखभालकर्ता'), onProfileClick: () => setActive('profile') }
+  const header = { profileName, profileRole: T(hi, 'Caregiver', 'देखभालकर्ता'), onProfileClick: () => setActive('profile'), onTour: () => setTourOpen(true) }
   const shared = { hi, me, list, selected, selectedPatientId, setSelectedPatientId: setChosenId, setActive, header }
   const labels = hi
     ? [['overview', 'home', 'ओवरव्यू'], ['profile', 'user', 'प्रोफ़ाइल'], ['checkin', 'check', 'दैनिक चेक-इन'], ['assessments', 'chart', 'आकलन'], ['assistant', 'chat', 'AI सहायक'], ['reports', 'report', 'रिपोर्ट']]
@@ -46,11 +50,11 @@ export default function CaregiverApp({ me, refreshMe, language, savedLanguage, s
   else if (active === 'overview') body = <Overview {...shared} escalations={escalations} />
   else if (active === 'profile') body = <Profiles {...shared} refreshMe={refreshMe} reloadPatients={patients.reload} />
   else if (active === 'checkin') body = <CheckIn key={selectedPatientId} {...shared} onEscalation={escalations.reload} />
-  else if (active === 'assessments') body = <AssessmentsPage key={selectedPatientId} {...shared} />
+  else if (active === 'assessments') body = <div data-tour="assessment-tools"><AssessmentsPage key={selectedPatientId} {...shared} /></div>
   else if (active === 'assistant') body = <Assistant key={selectedPatientId} {...shared} language={language} onEscalation={escalations.reload} />
   else body = <Reports {...shared} />
 
-  return <div className="workspace"><Sidebar items={labels} active={active} setActive={setActive} language={language} setLanguage={setLanguage} goHome={goHome} onSignOut={onSignOut} /><main className="workspace-main"><div className="view-anim" key={`${active}:${selectedPatientId}`}>{body}</div></main></div>
+  return <div className="workspace"><Sidebar items={labels} active={active} setActive={setActive} language={language} setLanguage={setLanguage} goHome={goHome} onSignOut={onSignOut} /><main className="workspace-main"><div className="view-anim" key={`${active}:${selectedPatientId}`}>{body}</div></main>{tourOpen && <GuidedTour role="caregiver" active={active} setActive={setActive} language={language} onClose={() => setTourOpen(false)} />}</div>
 }
 
 function NoPatients({ hi, header, setActive }) {
@@ -72,7 +76,7 @@ function Overview({ hi, me, list, selected, selectedPatientId, setSelectedPatien
 
   return <>
     <WorkspaceHeader title={`${greeting(hi)}, ${firstName}`} subtitle={open.length ? T(hi, `${open.length} alert(s) need attention`, `${open.length} अलर्ट पर ध्यान दें`) : T(hi, 'Here is today’s care overview', 'आज की देखभाल का सारांश')} {...header} />
-    <div className="patient-banner">
+    <div className="patient-banner" data-tour="patient-picker">
       <div className="patient-identity">
         <div className="avatar large">{initials(selected.full_name)}</div>
         <div><span>{T(hi, 'Caring for', 'देखभाल में')}</span><select className="patient-select" aria-label={T(hi, 'Select patient', 'मरीज़ चुनें')} value={selectedPatientId} onChange={(e) => setSelectedPatientId(e.target.value)}>{list.map((p) => <option key={p.patient_id} value={p.patient_id}>{p.full_name}</option>)}</select><p>{selected.age_years != null ? `${selected.age_years} ${T(hi, 'years', 'वर्ष')}` : ''}{selected.conditions?.length ? ` • ${selected.conditions.join(', ')}` : ''}</p></div>
@@ -83,7 +87,7 @@ function Overview({ hi, me, list, selected, selectedPatientId, setSelectedPatien
       </div>
     </div>
     <div className="dashboard-grid">
-      <section className="panel wellbeing-panel">
+      <section className="panel wellbeing-panel" data-tour="trend-chart">
         <div className="panel-head"><div><span className="eyebrow">{T(hi, 'Last 14 days', 'पिछले 14 दिन')}</span><h2>{T(hi, 'Sleep, mood & agitation', 'नींद, मनोदशा और बेचैनी')}</h2></div></div>
         <ErrorNote error={logs.error} onRetry={logs.reload} />
         {!logs.data && !logs.error ? <Skeleton variant="chart" /> : logs.data && !logs.data.items.length
@@ -412,7 +416,7 @@ function CheckIn({ hi, list, selected, selectedPatientId, setSelectedPatientId, 
       {result.safety.outcome === 'escalated' && <EscalationCard e={result.safety.escalation} hi={hi} />}
       <button className="primary-btn" onClick={() => { setResult(null); setForm(blank) }}>{T(hi, 'Log another day', 'दूसरा दिन दर्ज करें')}</button>
     </div> : <div className="checkin-layout">
-      <section className="panel checkin-form">
+      <section className="panel checkin-form" data-tour="checkin-form">
         {!canWrite && <div className="live-note">{T(hi, 'You have view-only access for this patient.', 'इस मरीज़ के लिए आपके पास केवल देखने की अनुमति है।')}</div>}
         <h2>{T(hi, 'How was the day?', 'दिन कैसा रहा?')}</h2>
         <p className="form-lead">{T(hi, 'Choose what applies. “Not sure” is always fine — don’t guess.', 'जो लागू हो चुनें। “पता नहीं” भी ठीक है — अनुमान न लगाएँ।')}</p>
@@ -517,7 +521,7 @@ function Assistant({ hi, list, selected, selectedPatientId, setSelectedPatientId
           <button onClick={() => send()} aria-label="Send" disabled={!!pending}><Icon name="arrow" /></button>
         </div>
       </section>
-      <aside className="assistant-aside">
+      <aside className="assistant-aside" data-tour="assistant-sources">
         <button className="secondary-btn live-full" onClick={() => setConvChoice('new')}><Icon name="plus" size={16} />{T(hi, 'New conversation', 'नई बातचीत')}</button>
         <h3>{T(hi, 'Safe guidance', 'सुरक्षित सहायक')}</h3>
         <div className="safety-item"><Icon name="shield" /><span><strong>{T(hi, 'Cited sources', 'प्रमाणित स्रोत')}</strong><small>{T(hi, 'Unverified answers are withheld', 'असत्यापित उत्तर नहीं दिखाए जाते')}</small></span></div>
@@ -551,10 +555,22 @@ function AssistantMessage({ r, hi }) {
 }
 
 /* ------------------------------------------------------------------ reports */
-function Reports({ hi, list, selected, selectedPatientId, setSelectedPatientId, header, setActive }) {
+function Reports({ hi, me, list, selected, selectedPatientId, setSelectedPatientId, header }) {
+  const [printType, setPrintType] = useState(null)
+  if (printType) return <PrintWorkspace type={printType} patientId={selectedPatientId} me={me} hi={hi} onBack={() => setPrintType(null)} />
+  const items = [
+    ['weekly', T(hi, 'Weekly care report', 'साप्ताहिक देखभाल रिपोर्ट'), T(hi, 'This week and last week · printable', 'इस सप्ताह और पिछला सप्ताह · प्रिंट करें')],
+    ['doctor', T(hi, 'Doctor-visit summary', 'डॉक्टर से मिलने का सारांश'), T(hi, 'A concise one-page visit handout', 'डॉक्टर के लिए एक पृष्ठ का सारांश')],
+    ['emergency', T(hi, 'Emergency info sheet', 'आपातकालीन जानकारी पत्र'), T(hi, 'One A4 page for family or responders', 'परिवार या सहायता के लिए एक A4 पृष्ठ')],
+    ['qr', T(hi, 'QR “Find me” card', 'QR “मुझे ढूँढें” कार्ड'), T(hi, 'Wallet-size card · scans offline', 'बटुए के आकार का कार्ड · ऑफ़लाइन स्कैन')],
+  ]
   return <>
     <WorkspaceHeader title={T(hi, 'Care reports', 'देखभाल रिपोर्ट')} subtitle={T(hi, `Summaries for ${selected.full_name}`, `${selected.full_name} का सारांश`)} {...header} />
     <PatientSelector patients={list} selectedPatientId={selectedPatientId} setSelectedPatientId={setSelectedPatientId} hi={hi} label={T(hi, 'Reports for', 'रिपोर्ट के लिए मरीज़')} />
-    <div className="report-grid">{[[T(hi, 'Weekly wellbeing', 'साप्ताहिक स्थिति'), T(hi, 'PDF, bilingual', 'PDF, द्विभाषी')], [T(hi, 'Vaidya summary', 'वैद्य सारांश'), T(hi, 'For consultations', 'परामर्श के लिए')], [T(hi, 'Sleep trend', 'नींद का रुझान'), T(hi, 'Last 30 days', 'पिछले 30 दिन')]].map(([title, sub]) => <article className="report-card" key={title}><div className="report-icon"><Icon name="report" /></div><span className="report-status live-soon">{T(hi, 'Coming soon', 'जल्द आ रहा है')}</span><h3>{title}</h3><p>{sub}</p><button onClick={() => setActive('overview')}>{T(hi, 'See live trends', 'लाइव रुझान देखें')} <Icon name="arrow" size={16} /></button></article>)}</div>
+    <div className="report-grid" data-tour="report-tools">{items.map(([type, title, sub]) => <article className="report-card" key={type}>
+      <div className="report-icon"><Icon name={type === 'qr' ? 'phone' : 'report'} /></div>
+      <span className="report-status">{T(hi, 'Ready to print', 'प्रिंट के लिए तैयार')}</span><h3>{title}</h3><p>{sub}</p>
+      <button onClick={() => setPrintType(type)}>{T(hi, 'Open print view', 'प्रिंट दृश्य खोलें')} <Icon name="arrow" size={16} /></button>
+    </article>)}</div>
   </>
 }
