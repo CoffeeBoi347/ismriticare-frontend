@@ -130,4 +130,21 @@ export const api = {
     request(`/care-plans/${enc(id)}/approve`, { method: 'POST', body: { expected_version, approval_note } }),
   rejectPlan: (id, expected_version, reason) =>
     request(`/care-plans/${enc(id)}/reject`, { method: 'POST', body: { expected_version, reason } }),
+
+  // Vaidya verification (applicant side)
+  myApplication: () => request('/vaidya-applications/me'),
+  applyVaidya: (body) => request('/vaidya-applications', { method: 'POST', body }),
+
+  // admin portal
+  adminOverview: () => request('/admin/overview'),
+  adminApplications: (status = 'pending') => request('/admin/vaidya-applications', { query: { status } }),
+  approveApplication: (id, note) =>
+    request(`/admin/vaidya-applications/${enc(id)}/approve`, { method: 'POST', body: { note: note || null } }),
+  rejectApplication: (id, note) =>
+    request(`/admin/vaidya-applications/${enc(id)}/reject`, { method: 'POST', body: { note } }),
+  adminSafety: (query) => request('/admin/safety-events', { query }),
+  adminUnassigned: () => request('/admin/patients/unassigned'),
+  adminUsers: (query) => request('/admin/users', { query }),
+  adminUpdateUser: (id, body) => request(`/admin/users/${enc(id)}`, { method: 'PATCH', body }),
+  adminAudit: (query) => request('/admin/audit', { query }),
 }

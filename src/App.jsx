@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { supabase, supabaseConfigured } from './supabase'
+import { supabase } from './supabase'
 import { api, errorText } from './api'
 import { NotificationContext, ThemeContext, useLoad } from './hooks'
 import { Icon, Loading, LogoMark, ThemeButton } from './ui'
 import CaregiverApp from './caregiver'
+import AdminApp from './admin'
+import { AuthPage, ResetPasswordPage, VerificationScreen } from './auth'
 import ConsultantApp from './consultant'
 import './App.css'
 import './live.css'
@@ -76,7 +78,8 @@ const copy = {
 
 function App() {
   const [language, setLanguage] = useState('en')
-  const [view, setView] = useState('home') // home | login | workspace
+  const [view, setView] = useState('home') // home | login | reset | workspace
+  const [caregiverMode, setCaregiverMode] = useState(false) // pending Vaidya chose to use caregiver features
   const [mobileMenu, setMobileMenu] = useState(false)
   const [theme, setTheme] = useState(() => localStorage.getItem('ismriti-theme') || 'light')
   const [session, setSession] = useState(null)
@@ -107,6 +110,12 @@ function App() {
     if (!supabase) return undefined
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession || null)
+      // Arriving from a password-reset link: Supabase signs the user in for recovery only.
+      if (event === 'PASSWORD_RECOVERY') {
+        setView('reset')
+        window.history.replaceState(null, '', window.location.pathname)
+        return
+      }
       // Arriving from the email confirmation link: go straight into the app.
       if (event === 'SIGNED_IN' && /type=(signup|email)/.test(window.location.hash)) {
         setView('workspace')
@@ -120,6 +129,7 @@ function App() {
     if (supabase) await supabase.auth.signOut()
     setSession(null)
     setNotifications([])
+    setCaregiverMode(false)
     setView('home')
   }
 
@@ -131,7 +141,11 @@ function App() {
     clearNotifications: () => { setReadIds((s) => new Set([...s, ...notifications.map((n) => n.id)])); setNotifications([]) },
   }
 
-  if (view === 'login' || (view === 'workspace' && !session)) {
+  if (view === 'reset' && session) {
+    return <ThemeContext.Provider value={themeValue}><ResetPasswordPage goHome={() => setView('home')} onDone={() => setView('workspace')} /></ThemeContext.Provider>
+  }
+
+  if (view === 'login' || view === 'reset' || (view === 'workspace' && !session)) {
     return <ThemeContext.Provider value={themeValue}><AuthPage language={language} onAuthenticated={() => setView('workspace')} goHome={() => setView('home')} /></ThemeContext.Provider>
   }
 
@@ -148,7 +162,11 @@ function App() {
         api.updateMe({ preferred_language: value }).then(() => setSavedLanguage(value), () => {})
       }
       const shared = { me: me.data, refreshMe: me.reload, language, savedLanguage, setLanguage: changeLanguage, goHome: () => setView('home'), onSignOut: signOutUser, setNotifications }
-      body = me.data.role === 'consultant' ? <ConsultantApp {...shared} /> : <CaregiverApp {...shared} />
+      const awaitingVerification = me.data.role === 'caregiver' && me.data.vaidya_application && !caregiverMode
+      if (me.data.role === 'admin') body = <AdminApp {...shared} />
+      else if (me.data.role === 'consultant') body = <ConsultantApp {...shared} />
+      else if (awaitingVerification) body = <VerificationScreen me={me.data} refreshMe={me.reload} onSignOut={signOutUser} goHome={() => setView('home')} onContinue={() => setCaregiverMode(true)} />
+      else body = <CaregiverApp {...shared} />
     }
     return <ThemeContext.Provider value={themeValue}><NotificationContext.Provider value={notificationValue}>{body}</NotificationContext.Provider></ThemeContext.Provider>
   }
@@ -214,89 +232,6 @@ function App() {
       <footer className="home-footer"><button className="logo footer-logo" onClick={() => setView('home')}><LogoMark /><span className="logo-text"><strong>iSmritiCare</strong><small>Care Today. Clarity Tomorrow.</small></span></button><p>© 2026 iSmritiCare AI. For supportive care, not emergency use.</p></footer>
     </div>
     </ThemeContext.Provider>
-  )
-}
-
-function AuthPage({ language, onAuthenticated, goHome }) {
-  const [method, setMethod] = useState('email')
-  const [isCreatingAccount, setIsCreatingAccount] = useState(false)
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [phone, setPhone] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-
-  const submitCredentials = async (event) => {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    setNotice('')
-    try {
-      if (!supabase) throw new Error('Supabase is not configured.')
-      const identity = method === 'phone' ? { phone: phone.trim() } : { email: email.trim() }
-      if (isCreatingAccount) {
-        // The DB trigger creates the profile from this metadata. Role is always "caregiver";
-        // Vaidya accounts are promoted by an admin, never chosen here.
-        const { data, error: authError } = await supabase.auth.signUp({
-          ...identity,
-          password,
-          options: {
-            data: { full_name: name.trim(), phone: method === 'phone' ? phone.trim() : undefined, preferred_language: language },
-            emailRedirectTo: window.location.origin, // confirmation link comes back to this app
-          },
-        })
-        if (authError) throw authError
-        if (data.session) onAuthenticated()
-        else setNotice('Account created! We sent a confirmation link to your email (check spam too). Open it, then sign in here.')
-      } else {
-        const { error: authError } = await supabase.auth.signInWithPassword({ ...identity, password })
-        if (authError) throw authError
-        onAuthenticated()
-      }
-    } catch (reason) {
-      setError(reason?.message || 'Authentication could not be completed. Check your Supabase Auth configuration and try again.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <main className="auth-page">
-      <header className="auth-header">
-        <button className="logo" onClick={goHome}><LogoMark /><span className="logo-text"><strong>iSmritiCare</strong><small>Care Today. Clarity Tomorrow.</small></span></button>
-        <ThemeButton />
-      </header>
-      <div className="auth-layout">
-        <section className="auth-story">
-          <span className="eyebrow">Your care circle, connected</span>
-          <h1>A little more support, every day.</h1>
-          <p>Sign in to keep daily observations, family support and consultant guidance together.</p>
-          <div className="auth-promise"><Icon name="shield" /><span><strong>Your care comes first</strong><small>We never use an AI assistant to diagnose or prescribe.</small></span></div>
-        </section>
-        <section className="auth-card">
-          <div className="auth-card-heading"><span className="eyebrow">Welcome to iSmritiCare</span><h2>{isCreatingAccount ? 'Create your account' : 'Welcome back'}</h2><p>{isCreatingAccount ? `Start with your ${method === 'phone' ? 'mobile number' : 'email address'}.` : 'Sign in with your email or mobile number and password.'}</p></div>
-          {!supabaseConfigured && <div className="supabase-setup"><strong>Supabase setup required</strong><span>Add the Supabase project URL and publishable key to <code>.env.local</code>, then restart <code>npm run dev</code>.</span></div>}
-          {error && <div className="auth-error" role="alert">{error}</div>}
-          {notice && <div className="auth-notice" role="status">{notice}</div>}
-          <div className="auth-methods" role="tablist" aria-label="Sign-in method">
-            <button role="tab" aria-selected={method === 'email'} className={method === 'email' ? 'active' : ''} onClick={() => { setMethod('email'); setError(''); setNotice('') }}>Email</button>
-            <button role="tab" aria-selected={method === 'phone'} className={method === 'phone' ? 'active' : ''} onClick={() => { setMethod('phone'); setError(''); setNotice('') }}>Mobile</button>
-          </div>
-          <form className="auth-form" onSubmit={submitCredentials}>
-            {isCreatingAccount && <label>Full name<input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} required maxLength={50} placeholder="Your name" /></label>}
-            {method === 'phone'
-              ? <label>Mobile number<input type="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} required pattern="^\+91[6-9]\d{9}$" title="Use +91 followed by a 10-digit Indian mobile number" placeholder="+919876543210" /></label>
-              : <label>Email address<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required placeholder="you@example.com" /></label>}
-            <label>Password<input type="password" autoComplete={isCreatingAccount ? 'new-password' : 'current-password'} value={password} onChange={(event) => setPassword(event.target.value)} minLength="8" maxLength="72" required placeholder="At least 8 characters" /></label>
-            <button className="primary-btn auth-submit" type="submit" disabled={busy || !supabaseConfigured}>{busy ? 'Please wait…' : isCreatingAccount ? 'Create account' : `Sign in with ${method === 'phone' ? 'mobile' : 'email'}`}</button>
-          </form>
-          <p className="auth-switch">{isCreatingAccount ? 'Already have an account?' : 'New to iSmritiCare?'} <button onClick={() => { setIsCreatingAccount(!isCreatingAccount); setError(''); setNotice('') }}>{isCreatingAccount ? 'Sign in' : 'Create account'}</button></p>
-          <p className="auth-privacy"><Icon name="shield" size={14} /> New accounts are caregiver accounts. Vaidya access is granted by the iSmritiCare team.</p>
-        </section>
-      </div>
-    </main>
   )
 }
 
