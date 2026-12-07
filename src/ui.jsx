@@ -66,7 +66,7 @@ export function Pill({ tone = 'neutral', children }) {
   return <span className={`live-pill ${tone}`}>{children}</span>
 }
 
-export function WorkspaceHeader({ title, subtitle, notify = true, profileName = '', profileRole = 'Caregiver', onProfileClick }) {
+export function WorkspaceHeader({ title, subtitle, notify = true, profileName = '', profileRole = 'Caregiver', onProfileClick, onTour }) {
   const { notifications, markRead, markAllRead, clearNotifications } = useContext(NotificationContext)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const notificationRef = useRef(null)
@@ -106,6 +106,7 @@ export function WorkspaceHeader({ title, subtitle, notify = true, profileName = 
             {notifications.length > 0 && <button className="notification-clear" onClick={clearNotifications}>Clear all notifications</button>}
           </div>}
         </div>}
+        {onTour && <button type="button" className="icon-button tour-launch" onClick={onTour} aria-label="Take the tour" title="Take the tour"><Icon name="chart" size={18} /><span className="sr-only">Take the tour</span></button>}
         {onProfileClick
           ? <button type="button" className="profile-chip profile-chip-button" aria-label="Open profile" onClick={onProfileClick}>{chip}</button>
           : <div className="profile-chip">{chip}</div>}
@@ -126,7 +127,7 @@ export function Sidebar({ items, active, setActive, language, setLanguage, goHom
     <aside className="sidebar">
       <button className="workspace-logo" onClick={goHome}><LogoMark /><strong>iSmritiCare</strong></button>
       <nav>{items.map(([key, icon, text]) => <button key={key} className={active === key ? 'active' : ''} aria-label={text} title={text} onClick={() => setActive(key)}><Icon name={icon} size={19} /><span>{text}</span></button>)}</nav>
-      <div className="sidebar-bottom"><select aria-label="Select language" value={language} onChange={(e) => setLanguage(e.target.value)}><option value="en">English</option><option value="hi">हिन्दी</option></select><button className="lang-toggle" aria-label={language === 'hi' ? 'Switch to English' : 'हिन्दी में बदलें'} onClick={() => setLanguage(language === 'hi' ? 'en' : 'hi')}>{language === 'hi' ? 'EN' : 'हि'}</button><ThemeButton /><button className="sign-out-btn" aria-label={language === 'hi' ? 'साइन आउट' : 'Sign out'} title={language === 'hi' ? 'साइन आउट' : 'Sign out'} onClick={onSignOut || goHome}><Icon name="logout" size={18} /><span>{language === 'hi' ? 'साइन आउट' : 'Sign out'}</span></button></div>
+      <div className="sidebar-bottom" data-tour="language-theme"><select aria-label="Select language" value={language} onChange={(e) => setLanguage(e.target.value)}><option value="en">English</option><option value="hi">हिन्दी</option></select><button className="lang-toggle" aria-label={language === 'hi' ? 'Switch to English' : 'हिन्दी में बदलें'} onClick={() => setLanguage(language === 'hi' ? 'en' : 'hi')}>{language === 'hi' ? 'EN' : 'हि'}</button><ThemeButton /><button className="sign-out-btn" aria-label={language === 'hi' ? 'साइन आउट' : 'Sign out'} title={language === 'hi' ? 'साइन आउट' : 'Sign out'} onClick={onSignOut || goHome}><Icon name="logout" size={18} /><span>{language === 'hi' ? 'साइन आउट' : 'Sign out'}</span></button></div>
     </aside>
   )
 }

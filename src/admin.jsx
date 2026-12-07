@@ -4,6 +4,8 @@ import { useLoad } from './hooks'
 import { ESC_STATUS, SEVERITY, TRIGGERS, humanize, initials, label, severityTone, timeAgo } from './labels'
 import { Empty, ErrorNote, Icon, Pill, Sidebar, Skeleton, WorkspaceHeader } from './ui'
 import { SuccessMark } from './viz'
+import { GuidedTour } from './tour'
+import { useGuidedTour } from './tourState'
 
 const T = (hi, en, hindi) => (hi ? hindi : en)
 const navItems = (hi) => [
@@ -24,8 +26,9 @@ const plural = (n, one, many) => `${n ?? 0} ${n === 1 ? one : many}`
 export default function AdminApp({ me, language, setLanguage, goHome, onSignOut, setNotifications }) {
   const hi = language === 'hi'
   const [active, setActive] = useState('overview')
+  const [tourOpen, setTourOpen] = useGuidedTour(me)
   const overview = useLoad(() => api.adminOverview(), me.user_id)
-  const header = { profileName: me.full_name || me.email || 'Admin', profileRole: T(hi, 'Admin', 'एडमिन') }
+  const header = { profileName: me.full_name || me.email || 'Admin', profileRole: T(hi, 'Admin', 'एडमिन'), onTour: () => setTourOpen(true) }
 
   const o = overview.data
   useEffect(() => {
@@ -45,7 +48,7 @@ export default function AdminApp({ me, language, setLanguage, goHome, onSignOut,
   else if (active === 'audit') body = <AuditLog {...shared} />
   else body = <Overview {...shared} />
 
-  return <div className="workspace admin-workspace"><Sidebar items={navItems(hi)} active={active} setActive={setActive} language={language} setLanguage={setLanguage} goHome={goHome} onSignOut={onSignOut} /><main className="workspace-main">{body}</main></div>
+  return <div className="workspace admin-workspace"><Sidebar items={navItems(hi)} active={active} setActive={setActive} language={language} setLanguage={setLanguage} goHome={goHome} onSignOut={onSignOut} /><main className="workspace-main">{body}</main>{tourOpen && <GuidedTour role="admin" active={active} setActive={setActive} language={language} onClose={() => setTourOpen(false)} />}</div>
 }
 
 /* ------------------------------------------------------------------ overview */
@@ -62,7 +65,7 @@ function Overview({ hi, header, overview, setActive }) {
   return <>
     <WorkspaceHeader title={T(hi, 'Admin overview', 'एडमिन सारांश')} subtitle={T(hi, 'Safety, verification and system health across iSmritiCare', 'पूरे iSmritiCare की सुरक्षा, सत्यापन और सिस्टम की स्थिति')} {...header} />
     <ErrorNote error={overview.error} onRetry={overview.reload} />
-    <div className="consultant-stats live-stats admin-stats">
+    <div className="consultant-stats live-stats admin-stats" data-tour="admin-overview">
       <article className={o?.open_emergencies ? 'alerting' : ''}><span>{T(hi, 'Open emergencies', 'खुली आपात स्थितियाँ')}</span><strong>{o?.open_emergencies ?? '–'}</strong><small>{T(hi, `${plural(o?.open_escalations, 'open safety event', 'open safety events')} in total`, `कुल ${o?.open_escalations ?? 0} खुली सुरक्षा घटनाएँ`)}</small></article>
       <article className={o?.open_unassigned_escalations ? 'alerting' : ''}><span>{T(hi, 'Events with no Vaidya', 'बिना वैद्य की घटनाएँ')}</span><strong>{o?.open_unassigned_escalations ?? '–'}</strong><small>{T(hi, noVaidya === 1 ? '1 patient has no Vaidya' : `${noVaidya} patients have no Vaidya`, `${noVaidya} मरीज़ों का कोई वैद्य नहीं`)}</small></article>
       <article><span>{T(hi, 'Vaidyas to verify', 'जाँच के लिए वैद्य')}</span><strong>{waiting ?? '–'}</strong><small>{T(hi, `${waiting === 1 ? 'application' : 'applications'} waiting`, 'आवेदन प्रतीक्षा में')}</small></article>
@@ -121,7 +124,7 @@ function Verification({ hi, header, overview }) {
   const refresh = () => { apps.reload(); overview.reload() }
   return <>
     <WorkspaceHeader title={T(hi, 'Vaidya verification', 'वैद्य सत्यापन')} subtitle={T(hi, 'Check each doctor against their council register before approving', 'स्वीकृति से पहले हर डॉक्टर को उनकी परिषद के रजिस्टर में जाँचें')} {...header} />
-    <div className="admin-tabs" role="tablist">{Object.entries(APP_STATUS).map(([k, [en, hin]]) =>
+    <div className="admin-tabs" role="tablist" data-tour="admin-verification">{Object.entries(APP_STATUS).map(([k, [en, hin]]) =>
       <button key={k} role="tab" aria-selected={status === k} className={status === k ? 'active' : ''} onClick={() => setStatus(k)}>{T(hi, en, hin)}</button>)}</div>
     <ErrorNote error={apps.error} onRetry={apps.reload} />
     {apps.loading && !apps.data && <Skeleton variant="panel" />}
@@ -195,7 +198,7 @@ function Safety({ hi, header, overview }) {
 
   return <>
     <WorkspaceHeader title={T(hi, 'Safety events', 'सुरक्षा घटनाएँ')} subtitle={T(hi, 'Every red flag across all patients, most dangerous first', 'सभी मरीज़ों के खतरे के संकेत, सबसे गंभीर पहले')} {...header} />
-    <div className="admin-filters">
+    <div className="admin-filters" data-tour="admin-safety">
       <div className="admin-tabs" role="tablist">{[['open', 'Open', 'खुली'], ['all', 'All', 'सभी']].map(([k, en, hin]) =>
         <button key={k} role="tab" aria-selected={status === k} className={status === k ? 'active' : ''} onClick={() => setStatus(k)}>{T(hi, en, hin)}</button>)}</div>
       <select aria-label={T(hi, 'Severity', 'गंभीरता')} value={severity} onChange={(e) => setSeverity(e.target.value)}>
@@ -212,7 +215,7 @@ function Safety({ hi, header, overview }) {
     <div className="admin-list">{(events.data || []).map((e) => <EventRow key={e.escalation_id} e={e} hi={hi}
       action={e.unassigned && e.status !== 'resolved' ? <AssignVaidya patientId={e.patient_id} vaidyas={vaidyas} hi={hi} onDone={refresh} /> : null} />)}</div>
 
-    <section className="panel admin-panel">
+    <section className="panel admin-panel" data-tour="admin-safety-summary">
       <div className="panel-head"><div><span className="eyebrow">{T(hi, 'Coverage gap', 'देखभाल में कमी')}</span><h2>{T(hi, 'Patients without a Vaidya', 'बिना वैद्य वाले मरीज़')}</h2></div></div>
       <p className="live-meta">{T(hi, 'Red flags for these patients are recorded, but no Vaidya is notified. Assigning one hands over their open events.', 'इन मरीज़ों के खतरे के संकेत दर्ज होते हैं, पर किसी वैद्य को सूचना नहीं जाती। वैद्य जोड़ने पर खुली घटनाएँ उन्हें सौंप दी जाती हैं।')}</p>
       <ErrorNote error={unassigned.error} onRetry={unassigned.reload} />
@@ -264,7 +267,7 @@ function Users({ me, hi, header, overview }) {
   const nameOf = (u) => u.full_name || u.email
   return <>
     <WorkspaceHeader title={T(hi, 'Users', 'उपयोगकर्ता')} subtitle={T(hi, 'Roles and access. New Vaidyas should come through verification.', 'भूमिकाएँ और पहुँच। नए वैद्य सत्यापन से ही आने चाहिए।')} {...header} />
-    <form className="admin-filters" onSubmit={(e) => { e.preventDefault(); setQuery(search.trim()) }}>
+    <form className="admin-filters" data-tour="admin-users" onSubmit={(e) => { e.preventDefault(); setQuery(search.trim()) }}>
       <input type="search" aria-label={T(hi, 'Search users', 'उपयोगकर्ता खोजें')} placeholder={T(hi, 'Search name or email', 'नाम या ईमेल खोजें')} value={search} onChange={(e) => setSearch(e.target.value)} />
       <select aria-label={T(hi, 'Role', 'भूमिका')} value={role} onChange={(e) => setRole(e.target.value)}>
         <option value="">{T(hi, 'All roles', 'सभी भूमिकाएँ')}</option>
@@ -277,7 +280,7 @@ function Users({ me, hi, header, overview }) {
     <ErrorNote error={users.error || error} onRetry={users.error ? users.reload : undefined} />
     {users.loading && !users.data && <Skeleton variant="panel" />}
     {users.data && !users.data.length && <Empty>{T(hi, 'No users match.', 'कोई उपयोगकर्ता नहीं मिला।')}</Empty>}
-    {!!users.data?.length && <section className="panel admin-panel admin-table-wrap"><table className="live-table admin-table">
+    {!!users.data?.length && <section className="panel admin-panel admin-table-wrap" data-tour="admin-users"><table className="live-table admin-table">
       <thead><tr><th>{T(hi, 'Name', 'नाम')}</th><th>{T(hi, 'Role', 'भूमिका')}</th><th>{T(hi, 'Patients', 'मरीज़')}</th><th>{T(hi, 'Last sign-in', 'पिछला साइन-इन')}</th><th>{T(hi, 'Status', 'स्थिति')}</th></tr></thead>
       <tbody>{users.data.map((u) => {
         const self = u.user_id === me.user_id
@@ -305,12 +308,12 @@ function AuditLog({ hi, header }) {
   const events = useLoad(() => api.adminAudit({ action, limit: 150 }), action)
   return <>
     <WorkspaceHeader title={T(hi, 'Audit log', 'ऑडिट लॉग')} subtitle={T(hi, 'Append-only record of sign-ins, decisions and changes', 'साइन-इन, निर्णयों और बदलावों का स्थायी रिकॉर्ड')} {...header} />
-    <div className="admin-tabs admin-tabs-wrap" role="tablist">{AUDIT_FILTERS.map(([k, en, hin]) =>
+    <div className="admin-tabs admin-tabs-wrap" role="tablist" data-tour="admin-audit">{AUDIT_FILTERS.map(([k, en, hin]) =>
       <button key={k || 'all'} role="tab" aria-selected={action === k} className={action === k ? 'active' : ''} onClick={() => setAction(k)}>{T(hi, en, hin)}</button>)}</div>
     <ErrorNote error={events.error} onRetry={events.reload} />
     {events.loading && !events.data && <Skeleton variant="panel" />}
     {events.data && !events.data.length && <Empty>{T(hi, 'No events yet.', 'अभी कोई घटना नहीं।')}</Empty>}
-    {!!events.data?.length && <section className="panel admin-panel admin-table-wrap"><table className="live-table admin-table">
+    {!!events.data?.length && <section className="panel admin-panel admin-table-wrap" data-tour="admin-audit"><table className="live-table admin-table">
       <thead><tr><th>{T(hi, 'When', 'कब')}</th><th>{T(hi, 'Who', 'किसने')}</th><th>{T(hi, 'What', 'क्या')}</th><th>{T(hi, 'Details', 'विवरण')}</th></tr></thead>
       <tbody>{events.data.map((ev) => <tr key={ev.event_id} className={/escalation\.create|reject|user_update/.test(ev.action) ? 'flag' : ''}>
         <td>{fmtDate(ev.created_at, hi)}</td>
