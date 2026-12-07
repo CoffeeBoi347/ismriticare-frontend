@@ -116,8 +116,8 @@ function App() {
         window.history.replaceState(null, '', window.location.pathname)
         return
       }
-      // Arriving from the email confirmation link: go straight into the app.
-      if (event === 'SIGNED_IN' && /type=(signup|email)/.test(window.location.hash)) {
+      // Arriving from an email link (confirmation or sign-in link): go straight into the app.
+      if (event === 'SIGNED_IN' && /type=(signup|email|magiclink|invite)/.test(window.location.hash)) {
         setView('workspace')
         window.history.replaceState(null, '', window.location.pathname)
       }

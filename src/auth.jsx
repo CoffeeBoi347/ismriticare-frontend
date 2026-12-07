@@ -133,7 +133,7 @@ export function AuthPage({ language, onAuthenticated, goHome }) {
   })
 
   const sendCode = (e) => run(e, async () => {
-    const { error: err } = await supabase.auth.signInWithOtp({ ...identity(), options: { shouldCreateUser: false } })
+    const { error: err } = await supabase.auth.signInWithOtp({ ...identity(), options: { shouldCreateUser: false, emailRedirectTo: window.location.origin } })
     if (err) throw err
     setCodeSent(true); setCooldown(RESEND_SECONDS); setCode('')
     setNotice(method === 'phone' ? `We sent a code by SMS to ${phone.trim()}.` : `We sent a code to ${email.trim()}. It expires in about an hour.`)
