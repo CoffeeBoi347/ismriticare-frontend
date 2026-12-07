@@ -147,4 +147,10 @@ export const api = {
   adminUsers: (query) => request('/admin/users', { query }),
   adminUpdateUser: (id, body) => request(`/admin/users/${enc(id)}`, { method: 'PATCH', body }),
   adminAudit: (query) => request('/admin/audit', { query }),
+
+  // Assessments (scored on the server)
+  assessments: (patientId, kind) => request(`/patients/${enc(patientId)}/assessments`, { query: { kind, limit: 50 } }),
+  createAssessment: (patientId, body) => request(`/patients/${enc(patientId)}/assessments`, { method: 'POST', body }),
+  myCaregiverChecks: () => request('/me/caregiver-checks'),
+  createCaregiverCheck: (answers) => request('/me/caregiver-checks', { method: 'POST', body: { answers } }),
 }

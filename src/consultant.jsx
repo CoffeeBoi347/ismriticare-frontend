@@ -5,6 +5,9 @@ import { AGITATION, APPETITE, DECISIONS, ESC_STATUS, MOOD, PLAN_CATEGORIES, SEVE
 import { Empty, ErrorNote, Icon, PatientSelector, Pill, Sidebar, Skeleton, WorkspaceHeader } from './ui'
 import { SuccessMark, TrendChart } from './viz'
 
+import { AssessmentSummary, PatientAssessments } from './assessments'
+
+const REVIEW_KIND = { escalation: 'Escalation', abstention: 'Unanswered question', assessment: 'Assessment change' }
 const NAV = [['overview', 'home', 'Overview'], ['reviews', 'bell', 'Review queue'], ['patients', 'user', 'Patients'], ['plans', 'check', 'Care plans'], ['reports', 'report', 'Reports']]
 
 export default function ConsultantApp({ me, language, setLanguage, goHome, onSignOut, setNotifications }) {
@@ -14,7 +17,7 @@ export default function ConsultantApp({ me, language, setLanguage, goHome, onSig
   const reviews = useLoad(() => api.reviews().then((page) => {
     setNotifications(page.items.map((r) => ({
       id: r.review_id,
-      title: `${r.review_type === 'abstention' ? 'Unanswered question' : 'Escalation'} · ${r.patient_name || ''}`,
+      title: `${REVIEW_KIND[r.review_type] || 'Escalation'} · ${r.patient_name || ''}`,
       message: r.status === 'in_review' ? 'In review' : 'Waiting for your review',
       time: timeAgo(r.created_at),
     })))
@@ -68,12 +71,12 @@ function ReviewQueue({ header, reviews, refreshAll }) {
   const items = reviews.data?.items || []
   const current = items.some((r) => r.review_id === chosen) ? chosen : items[0]?.review_id ?? null
   return <>
-    <WorkspaceHeader title="Review queue" subtitle="Escalated red flags and questions the AI couldn't answer safely" {...header} />
+    <WorkspaceHeader title="Review queue" subtitle="Red flags, questions the AI couldn't answer safely, and worrying assessment changes" {...header} />
     <ErrorNote error={reviews.error} onRetry={reviews.reload} />
     {reviews.data && !items.length ? <div className="panel live-center"><SuccessMark /><h2>All caught up</h2><p>Nothing is waiting for your review.</p></div> : <div className="live-review-layout">
       <div className="live-review-list">{items.map((r) => <button key={r.review_id} className={`${current === r.review_id ? 'active' : ''} sev-${r.severity || 'none'}`} onClick={() => setChosen(r.review_id)}>
         <strong>{r.patient_name}</strong>
-        <span>{r.review_type === 'abstention' ? <Pill tone="blue">Unanswered question</Pill> : <Pill tone={severityTone(r.severity)}>{label(SEVERITY, r.severity)}</Pill>}{r.status === 'in_review' && <Pill>In review</Pill>}</span>
+        <span>{r.review_type !== 'escalation' ? <Pill tone="blue">{REVIEW_KIND[r.review_type]}</Pill> : <Pill tone={severityTone(r.severity)}>{label(SEVERITY, r.severity)}</Pill>}{r.status === 'in_review' && <Pill>In review</Pill>}</span>
         {r.trigger_type && <em className="live-review-trigger">{label(TRIGGERS, r.trigger_type)}</em>}
         <small>{timeAgo(r.created_at)}</small>
       </button>)}</div>
@@ -97,10 +100,11 @@ function ReviewDetail({ reviewId, onDone }) {
     try { await fn(); detail.reload(); onDone() } catch (err) { setError(err) } finally { setBusy(false) }
   }
   return <section className="panel live-review-detail">
-    <div className="panel-head"><div><span className="eyebrow">{review.review_type === 'abstention' ? 'Unanswered question' : 'Escalation'}</span><h2>{review.patient_name}</h2></div>{escalation && <Pill tone={severityTone(escalation.severity)}>{label(SEVERITY, escalation.severity)}</Pill>}</div>
+    <div className="panel-head"><div><span className="eyebrow">{REVIEW_KIND[review.review_type] || 'Escalation'}</span><h2>{review.patient_name}</h2></div>{escalation && <Pill tone={severityTone(escalation.severity)}>{label(SEVERITY, escalation.severity)}</Pill>}</div>
     {escalation && <p className="live-meta">Trigger: <b>{label(TRIGGERS, escalation.trigger_type)}</b> · Status: <b>{label(ESC_STATUS, escalation.status)}</b> · Rules: {escalation.rule_ids?.join(', ')}</p>}
     {review.source_type === 'assistant_message' && source && <blockquote className="live-quote">“{source.body}”<small>Caregiver question · {timeAgo(source.created_at)}</small></blockquote>}
     {review.source_type === 'daily_log' && source && <LogSummary log={source} />}
+    {review.source_type === 'assessment' && source && <AssessmentSummary a={source} />}
     <h3 className="live-h3">Recent observations ({ctx.window_days} days)</h3>
     {ctx.recent_observations?.length ? <table className="live-table"><thead><tr><th>Date</th><th>Sleep</th><th>Mood</th><th>Appetite</th><th>Agitation</th><th>Fall</th></tr></thead><tbody>{ctx.recent_observations.map((o) => <tr key={o.observed_on}><td>{o.observed_on}</td><td>{o.sleep_minutes != null ? `${(o.sleep_minutes / 60).toFixed(1)}h` : label(SLEEP_QUALITY, o.sleep_quality)}</td><td>{label(MOOD, o.mood)}</td><td>{label(APPETITE, o.appetite)}</td><td>{label(AGITATION, o.agitation)}</td><td>{o.fall ? '⚠ yes' : o.fall === false ? 'no' : '—'}</td></tr>)}</tbody></table> : <Empty>No check-ins in this window.</Empty>}
     <ErrorNote error={error} />
@@ -164,6 +168,7 @@ function PatientRecord({ header, patientId, setActive, setPatientId, refreshAll 
         ? <TrendChart days={days} logs={logs.data.items} escalations={escalations.data?.items || []} planApprovedAt={plans.data?.[0]?.approved_at} />
         : <Empty>No check-ins in the last two weeks.</Empty>}
     </section>
+    <PatientAssessments patientId={patientId} />
     <div className="live-record">
       <section className="panel live-section">
         <span className="eyebrow">Profile</span>

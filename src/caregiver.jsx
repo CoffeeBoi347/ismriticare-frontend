@@ -8,6 +8,7 @@ import {
 } from './labels'
 import { Empty, ErrorNote, Icon, PatientSelector, Pill, Sidebar, Skeleton, WorkspaceHeader } from './ui'
 import { SafetyTrace, SuccessMark, TrendChart } from './viz'
+import { AssessmentsPage } from './assessments'
 
 const T = (hi, en, hindi) => (hi ? hindi : en)
 
@@ -35,8 +36,8 @@ export default function CaregiverApp({ me, refreshMe, language, savedLanguage, s
   const header = { profileName, profileRole: T(hi, 'Caregiver', 'देखभालकर्ता'), onProfileClick: () => setActive('profile') }
   const shared = { hi, me, list, selected, selectedPatientId, setSelectedPatientId: setChosenId, setActive, header }
   const labels = hi
-    ? [['overview', 'home', 'ओवरव्यू'], ['profile', 'user', 'प्रोफ़ाइल'], ['checkin', 'check', 'दैनिक चेक-इन'], ['assistant', 'chat', 'AI सहायक'], ['reports', 'report', 'रिपोर्ट']]
-    : [['overview', 'home', 'Overview'], ['profile', 'user', 'Care profiles'], ['checkin', 'check', 'Daily check-in'], ['assistant', 'chat', 'AI assistant'], ['reports', 'report', 'Reports']]
+    ? [['overview', 'home', 'ओवरव्यू'], ['profile', 'user', 'प्रोफ़ाइल'], ['checkin', 'check', 'दैनिक चेक-इन'], ['assessments', 'chart', 'आकलन'], ['assistant', 'chat', 'AI सहायक'], ['reports', 'report', 'रिपोर्ट']]
+    : [['overview', 'home', 'Overview'], ['profile', 'user', 'Care profiles'], ['checkin', 'check', 'Daily check-in'], ['assessments', 'chart', 'Assessments'], ['assistant', 'chat', 'AI assistant'], ['reports', 'report', 'Reports']]
 
   let body
   if (patients.error && !patients.data) body = <><WorkspaceHeader title="iSmritiCare" subtitle="" {...header} /><ErrorNote error={patients.error} onRetry={patients.reload} /></>
@@ -45,6 +46,7 @@ export default function CaregiverApp({ me, refreshMe, language, savedLanguage, s
   else if (active === 'overview') body = <Overview {...shared} escalations={escalations} />
   else if (active === 'profile') body = <Profiles {...shared} refreshMe={refreshMe} reloadPatients={patients.reload} />
   else if (active === 'checkin') body = <CheckIn key={selectedPatientId} {...shared} onEscalation={escalations.reload} />
+  else if (active === 'assessments') body = <AssessmentsPage key={selectedPatientId} {...shared} />
   else if (active === 'assistant') body = <Assistant key={selectedPatientId} {...shared} language={language} onEscalation={escalations.reload} />
   else body = <Reports {...shared} />
 
