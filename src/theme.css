@@ -483,3 +483,78 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible, select:focus-vi
   line-height: 1.45;
 }
 :root[data-theme='dark'] .saved-note { background: rgba(232, 163, 23, 0.12); color: #f3d79a; }
+
+/* ==================================================================
+   Fixes: phones and dark mode (Dec 2026)
+   ================================================================== */
+
+/* Theme toggle lives in the sidebar on tablets/desktop; on phones the sidebar becomes
+   a bottom tab bar with no room for it, so it moves into the page header. */
+.header-theme { display: none; }
+.header-theme .theme-toggle { width: 42px; height: 42px; }
+
+/* Dark mode: the key action on each screen stays haldi (an older rule painted it green,
+   which left dark text on a dark green button). */
+:root[data-theme='dark'] :is(.hero-buttons .primary-btn, .auth-submit, .save-checkin, .chat-input button, .cta .primary-btn) {
+  border-color: var(--haldi-deep);
+  background: linear-gradient(180deg, #f5bd3c 0%, var(--haldi) 55%, var(--haldi-deep) 100%);
+  color: #10302a !important;
+}
+:root[data-theme='dark'] :is(.hero-buttons .primary-btn, .auth-submit, .save-checkin, .chat-input button, .cta .primary-btn):hover {
+  background: linear-gradient(180deg, #f8c853 0%, #eeaa22 55%, var(--haldi-deep) 100%);
+}
+
+/* Dark mode: initials were neem-on-dark-green, nearly invisible. */
+:root[data-theme='dark'] .avatar { color: var(--tulsi) !important; }
+
+/* Vaidya stat cards: captions wrapped out of the fixed-height card. */
+.consultant-stats article { height: auto; min-height: 125px; }
+
+/* Decorative hero rings must never widen the page (sideways wobble on iPhone). */
+.hero { overflow: hidden; overflow: clip; }
+html, body { overflow-x: clip; }
+
+@media (max-width: 640px) {
+  .header-theme { display: inline-flex; }
+  .header-actions { gap: 8px; }
+  .workspace-header { align-items: flex-start; }
+  .workspace-header > div:first-child { min-width: 0; }
+  .workspace-header h1 { font-size: 22px; overflow-wrap: anywhere; }
+
+  /* bottom bar: sign out is an icon, not an ✕ that reads as "close" */
+  .sidebar-bottom .sign-out-btn svg { width: 19px; height: 19px; }
+
+  /* Daily check-in: answers sit side by side instead of one per row */
+  .choice-row, .live-choices { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .choice-row button { height: 46px !important; min-height: 46px; font-size: 14px !important; padding: 0 8px; }
+  .live-input { max-width: 100%; }
+
+  /* Vaidya overview: 2 x 2 stat cards, compact */
+  .consultant-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+  .consultant-stats article { min-height: 0; padding: 14px; }
+  .consultant-stats strong { font-size: 30px !important; margin: 2px 0 4px; }
+  .consultant-stats small { line-height: 1.35; }
+  .panel-head { flex-wrap: wrap; gap: 10px; }
+  .panel-head > button { white-space: nowrap; }
+
+  /* care plan recommendations: category tag above its text, so every row lines up */
+  .live-recs li { flex-direction: column; gap: 4px; }
+
+  /* Home: header fits a 360px phone without the logo touching the buttons */
+  .navbar { padding: 0 14px; gap: 8px; }
+  .navbar .logo { min-width: 0; gap: 8px; }
+  .navbar .logo-text strong { font-size: 19px; white-space: nowrap; }
+  .nav-actions { gap: 6px; flex: none; }
+  .nav-actions .login-btn { padding: 0 12px; height: 40px; font-size: 14px; }
+  .nav-actions .theme-toggle, .menu-btn { width: 40px; height: 40px; }
+  .nav-links.open { gap: 0; padding: 6px; }
+  .nav-links.open button { padding: 12px 14px; min-height: 0; height: auto; text-align: left; border-radius: 10px; }
+  .nav-links.open button::after { display: none; }
+}
+
+@media (max-width: 380px) {
+  .navbar .logo-text { display: none; }
+}
+
+/* Dark mode: emergency must still read as red, not grey. */
+:root[data-theme='dark'] .live-pill.red { background: #4a1d17 !important; color: #ff9b8a !important; }

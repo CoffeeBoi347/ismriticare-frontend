@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api } from './api'
 import { useLoad } from './hooks'
-import { AGITATION, APPETITE, DECISIONS, ESC_STATUS, MOOD, PLAN_CATEGORIES, SEVERITY, SLEEP_QUALITY, TRIGGERS, friendlyDate, initials, label, lastDays, severityTone, timeAgo } from './labels'
+import { AGITATION, APPETITE, DECISIONS, ESC_STATUS, MOOD, PLAN_CATEGORIES, SEVERITY, SLEEP_QUALITY, TRIGGERS, friendlyDate, greetName, initials, label, lastDays, severityTone, timeAgo } from './labels'
 import { Empty, ErrorNote, Icon, PatientSelector, Pill, Sidebar, Skeleton, WorkspaceHeader } from './ui'
 import { SuccessMark, TrendChart } from './viz'
 
@@ -45,7 +45,7 @@ function Overview({ me, header, list, patients, dashboard, openRecord, setActive
   const d = dashboard.data
   const attention = list.filter((p) => p.open_escalations > 0).slice(0, 6)
   return <>
-    <WorkspaceHeader title={`Namaste, ${me.full_name?.split(' ')[0] || 'Vaidya'}`} subtitle="Your patients and review queue" {...header} />
+    <WorkspaceHeader title={`Namaste, ${greetName(me.full_name, 'Vaidya')}`} subtitle="Your patients and review queue" {...header} />
     <ErrorNote error={dashboard.error} onRetry={dashboard.reload} />
     <div className="consultant-stats live-stats">
       <article><span>Assigned patients</span><strong>{d?.assigned_patients ?? '–'}</strong><small>{list.filter((p) => p.open_escalations).length} need attention</small></article>

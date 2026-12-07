@@ -27,9 +27,23 @@ export const RELATIONS = [['Daughter', 'बेटी'], ['Son', 'बेटा'],
 // Frontend gender options <-> backend `sex`
 export const SEX_OPTIONS = [['female', 'Female', 'महिला'], ['male', 'Male', 'पुरुष'], ['other', 'Non-binary / other', 'अन्य'], ['not_recorded', 'Prefer not to say', 'बताना पसंद नहीं']]
 
+/** "fall_head_strike" -> "Fall head strike": never show a raw code to a user. */
+export const humanize = (code) => {
+  const text = String(code).replace(/[_-]+/g, ' ').trim()
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** First name for greetings, skipping titles: "Dr. Riddhi Seghal" -> "Dr. Riddhi". */
+export function greetName(fullName, fallback = '') {
+  const parts = (fullName || '').trim().split(/\s+/).filter(Boolean)
+  if (!parts.length) return fallback
+  const title = /^(dr|vd|vaidya|prof|mr|mrs|ms|shri|smt)\.?$/i
+  return title.test(parts[0]) && parts[1] ? `${parts[0]} ${parts[1]}` : parts[0]
+}
+
 export const label = (map, value, hi) => {
   const entry = map[value]
-  if (!entry) return value ?? '—'
+  if (!entry) return value ? humanize(value) : '—'
   return typeof entry === 'string' ? entry : (hi ? entry.hi : entry.en)
 }
 

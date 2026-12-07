@@ -4,7 +4,7 @@ import { api, ApiError, newKey } from './api'
 import { useLoad } from './hooks'
 import {
   AGITATION, APPETITE, CONSENT, ESC_STATUS, MOOD, RELATIONS, SEVERITY, SEX_OPTIONS, SLEEP_QUALITY,
-  TRIGGERS, friendlyDate, greeting, initials, label, lastDays, severityTone, timeAgo, todayISO,
+  TRIGGERS, friendlyDate, greetName, greeting, initials, label, lastDays, severityTone, timeAgo, todayISO,
 } from './labels'
 import { Empty, ErrorNote, Icon, PatientSelector, Pill, Sidebar, Skeleton, WorkspaceHeader } from './ui'
 import { SafetyTrace, SuccessMark, TrendChart } from './viz'
@@ -66,7 +66,7 @@ function Overview({ hi, me, list, selected, selectedPatientId, setSelectedPatien
   const latest = logs  // newest first
   const log = logs.data?.items?.[0]
   const open = (escalations.data?.items || []).filter((e) => e.status !== 'resolved')
-  const firstName = (me.full_name || '').split(' ')[0] || T(hi, 'there', 'जी')
+  const firstName = greetName(me.full_name, T(hi, 'there', 'जी'))
 
   return <>
     <WorkspaceHeader title={`${greeting(hi)}, ${firstName}`} subtitle={open.length ? T(hi, `${open.length} alert(s) need attention`, `${open.length} अलर्ट पर ध्यान दें`) : T(hi, 'Here is today’s care overview', 'आज की देखभाल का सारांश')} {...header} />
@@ -538,7 +538,7 @@ function AssistantMessage({ r, hi }) {
     const cites = r.claims.flatMap((c) => c.citations)
     const unique = [...new Map(cites.map((c) => [c.source_id, c])).values()]
     const saved = r.pipeline?.reason === 'saved_answer'
-    return bot(<>{saved && <p className="saved-note" role="note">{r.notice}</p>}{r.answer_text}<div className="source-card"><span><Icon name="shield" size={16} /> {saved ? T(hi, 'Saved verified response', 'सहेजा गया सत्यापित उत्तर') : T(hi, 'Verified response', 'सत्यापित उत्तर')}</span>{unique.map((c) => <strong key={c.source_id}>{citationText(c)}</strong>)}<small>{T(hi, `${r.claims.length} claim(s) checked against ${unique.length} source(s)`, `${r.claims.length} दावे ${unique.length} स्रोतों से जाँचे गए`)}{r.pipeline?.cached && !saved ? T(hi, ' · from cache', ' · कैश से') : ''}</small></div></>)
+    return bot(<>{saved && <p className="saved-note" role="note">{r.notice}</p>}{r.answer_text}<div className="source-card"><span><Icon name="shield" size={16} /> {saved ? T(hi, 'Saved verified response', 'सहेजा गया सत्यापित उत्तर') : T(hi, 'Verified response', 'सत्यापित उत्तर')}</span>{unique.map((c) => <strong key={c.source_id}>{citationText(c)}</strong>)}<small>{T(hi, `${r.claims.length} claim(s) checked against ${unique.length} source(s)`, `${r.claims.length} दावे ${unique.length} स्रोतों से जाँचे गए`)}</small></div></>)
   }
   if (r.status === 'escalated') {
     return bot(<><Pill tone={severityTone(r.escalation?.severity)}>{label(SEVERITY, r.escalation?.severity, hi)}</Pill><p className="live-answer-text">{r.notice}</p></>, `live-answer ${r.escalation?.severity || 'urgent'}`)
