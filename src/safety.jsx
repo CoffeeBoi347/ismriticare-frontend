@@ -40,7 +40,7 @@ export function DeclineCard({ patientId, hi, audience = 'caregiver', name }) {
       ? `Last 7 days look in line with the month before (${r.recent_logs} vs ${r.baseline_logs} check-ins).`
       : `Not enough check-ins to compare yet (${r.recent_logs} this week, ${r.baseline_logs} in the month before; needs 4 and 10).`}</p>
   }
-  const worse = r.measures.filter((m) => m.worse)
+  const worse = (r.measures || []).filter((m) => m.worse)
   return <section className="panel dc-card" aria-labelledby="dc-title">
     <div className="dc-head">
       <span className="dc-icon"><Icon name="chart" /></span>
@@ -94,7 +94,7 @@ export function FindingCard({ f, hi, queryLabel }) {
     </blockquote>}
     <footer className="sk-sources">
       {f.approved_by_name && f.status === 'approved' && <span>{T(hi, `Rule approved by ${f.approved_by_name}`, `${f.approved_by_name} द्वारा स्वीकृत नियम`)}{f.approved_at ? ` · ${timeAgo(f.approved_at, hi)}` : ''}</span>}
-      {f.sources.map((s) => <a key={s.url || s.title} href={s.url} target="_blank" rel="noreferrer">{s.title}</a>)}
+      {(f.sources || []).map((s) => <a key={s.url || s.title} href={s.url} target="_blank" rel="noreferrer">{s.title}</a>)}
     </footer>
   </article>
 }
@@ -105,14 +105,14 @@ export function SurakshaPanel({ patientId, hi, audience = 'caregiver', name, onO
   const [asked, setAsked] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
-  const r = data.data
+  const r = data.data ? { findings: [], herbs_detected: [], medicines_detected: [], rules_checked: 0, ...data.data } : null
   const ask = async (event) => {
     event.preventDefault()
     if (text.trim().length < 2) return
     setBusy(true); setError(null)
     try {
       const res = await api.surakshaCheck(text.trim(), patientId)
-      setAsked({ text: text.trim(), findings: res.findings.filter((f) => f.herb_in === 'query' || f.drug_in === 'query'), checked: res.rules_checked })
+      setAsked({ text: text.trim(), findings: (res.findings || []).filter((f) => f.herb_in === 'query' || f.drug_in === 'query'), checked: res.rules_checked })
     } catch (err) { setError(err) } finally { setBusy(false) }
   }
   return <section className="panel live-section sk-panel" data-tour="suraksha">

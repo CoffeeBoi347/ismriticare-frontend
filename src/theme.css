@@ -1094,3 +1094,46 @@ h3.as-band { margin: 0; font-size: 20px; color: var(--ink); }
 :root[data-theme='dark'] .ai-notice.saved { background: #33291a; color: #f0d9a8; }
 :root[data-theme='dark'] .ai-btn { background: #15322b; color: var(--ink); }
 :root[data-theme='dark'] .sr-tabs button.active { background: var(--tulsi); border-color: var(--tulsi); }
+
+/* ------------------------------------------------------------------ voice check-in */
+.voice-card { margin: 4px 0 18px; padding: 16px 18px; border-radius: 16px; border: 1.5px dashed var(--tulsi); background: var(--tulsi-soft); display: grid; gap: 10px; }
+.voice-card.listening { border-style: solid; border-color: var(--haldi); background: var(--haldi-soft); }
+.voice-main { display: flex; gap: 16px; align-items: center; }
+.mic-btn { position: relative; flex: none; width: 64px; height: 64px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--neem); color: #fff; cursor: pointer; box-shadow: 0 6px 18px rgba(15, 58, 51, .25); }
+.mic-btn:focus-visible { outline: 3px solid var(--haldi); outline-offset: 3px; }
+.mic-btn:disabled { opacity: .5; cursor: not-allowed; }
+.mic-btn[aria-pressed='true'] { background: #b3421f; }
+.mic-ring { position: absolute; inset: -6px; border-radius: 50%; border: 3px solid #b3421f; opacity: 0; }
+.mic-btn[aria-pressed='true'] .mic-ring { animation: mic-pulse 1.4s ease-out infinite; }
+@keyframes mic-pulse { 0% { transform: scale(.9); opacity: .8; } 100% { transform: scale(1.35); opacity: 0; } }
+.voice-text h3 { margin: 0 0 3px; font-size: 17px; color: var(--ink); }
+.voice-hint { margin: 0; font-size: 14px; color: var(--text); line-height: 1.5; }
+.voice-hint i { font-style: normal; color: var(--neem); font-weight: 600; }
+.voice-live { margin: 0; font-size: 17px; color: var(--ink); line-height: 1.5; min-height: 26px; }
+.voice-result { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.voice-label { font-weight: 700; color: var(--ink); font-size: 14px; }
+.voice-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.voice-chips li { padding: 5px 11px; border-radius: 999px; background: var(--surface); border: 1.5px solid var(--tulsi); color: var(--neem); font-size: 13.5px; font-weight: 600; }
+.voice-missing { flex-basis: 100%; margin: 0; font-size: 13.5px; color: var(--text); }
+.voice-error { margin: 0; color: #a3372a; font-size: 14px; }
+.voice-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.voice-lang { display: inline-flex; border: 1px solid var(--hair-strong); border-radius: 999px; overflow: hidden; }
+.voice-lang button { border: 0; background: var(--surface); color: var(--text); padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.voice-lang button.active { background: var(--neem); color: #fff; }
+.voice-type { display: grid; gap: 8px; }
+.voice-type textarea { min-height: 70px; border: 1px solid var(--hair-strong); border-radius: 10px; padding: 10px; font: inherit; background: var(--surface); color: var(--ink); }
+.voice-type .secondary-btn { justify-self: start; }
+.voice-fine { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+.form-section.voice-filled { animation: voice-glow 2.6s ease-out; border-radius: 12px; }
+@keyframes voice-glow { 0%, 40% { box-shadow: 0 0 0 3px var(--haldi); background: var(--haldi-soft); } 100% { box-shadow: 0 0 0 0 transparent; background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .mic-btn[aria-pressed='true'] .mic-ring, .form-section.voice-filled { animation: none; } .form-section.voice-filled { box-shadow: 0 0 0 3px var(--haldi); } }
+@media (max-width: 640px) { .voice-main { align-items: flex-start; } .mic-btn { width: 56px; height: 56px; } }
+:root[data-theme='dark'] .voice-card { background: #15322b; }
+:root[data-theme='dark'] .voice-card.listening { background: #33291a; }
+:root[data-theme='dark'] .voice-chips li { color: var(--ink); }
+:root[data-theme='dark'] .voice-error { color: #f0a08f; }
+@keyframes voice-glow-dark { 0%, 40% { box-shadow: 0 0 0 3px var(--haldi); background: #33291a; } 100% { box-shadow: none; background: transparent; } }
+:root[data-theme='dark'] .form-section.voice-filled { animation-name: voice-glow-dark; }
+:root[data-theme='dark'] .voice-hint i { color: var(--haldi); }
+/* dark mode: hovered choices kept the light-mode dark-green text and vanished on the dark button */
+:root[data-theme='dark'] .choice-row button:hover { color: var(--ink) !important; }

@@ -10,6 +10,7 @@ import { Empty, ErrorNote, Icon, PatientSelector, Pill, Sidebar, Skeleton, Works
 import { SafetyTrace, SuccessMark, TrendChart } from './viz'
 import { AssessmentsPage } from './assessments'
 import { DeclineCard, SurakshaPanel } from './safety'
+import { VoiceCheckIn } from './voice'
 import PrintWorkspace from './print'
 import { GuidedTour } from './tour'
 import { useGuidedTour } from './tourState'
@@ -387,6 +388,16 @@ function CheckIn({ hi, list, selected, selectedPatientId, setSelectedPatientId, 
   const recent = useLoad(() => api.listLogs(selectedPatientId, { limit: 7 }), selectedPatientId)
   const canWrite = selected.my_access.access_scope !== 'view'
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v?.target ? v.target.value : v }))
+  const [beforeVoice, setBeforeVoice] = useState(null)
+  const [filled, setFilled] = useState([])
+  const applyVoice = (fields, text) => {
+    setBeforeVoice(form)
+    setForm((f) => ({ ...f, ...fields, note: f.note.trim() ? f.note : text.slice(0, 500) }))
+    setFilled(Object.keys(fields))
+    setTimeout(() => setFilled([]), 2600)
+  }
+  const undoVoice = () => { if (beforeVoice) setForm(beforeVoice); setBeforeVoice(null); setFilled([]) }
+  const glow = (...keys) => (keys.some((k) => filled.includes(k)) ? ' voice-filled' : '')
 
   const submit = async () => {
     setBusy(true); setError(null)
@@ -417,18 +428,19 @@ function CheckIn({ hi, list, selected, selectedPatientId, setSelectedPatientId, 
       <h2>{T(hi, 'Check-in saved', 'चेक-इन सहेजा गया')}</h2>
       <p>{T(hi, `Observations for ${result.log.observed_on} are recorded.`, `${result.log.observed_on} की जानकारी दर्ज हो गई।`)}</p>
       {result.safety.outcome === 'escalated' && <EscalationCard e={result.safety.escalation} hi={hi} />}
-      <button className="primary-btn" onClick={() => { setResult(null); setForm(blank) }}>{T(hi, 'Log another day', 'दूसरा दिन दर्ज करें')}</button>
+      <button className="primary-btn" onClick={() => { setResult(null); setForm(blank); setBeforeVoice(null) }}>{T(hi, 'Log another day', 'दूसरा दिन दर्ज करें')}</button>
     </div> : <div className="checkin-layout">
       <section className="panel checkin-form" data-tour="checkin-form">
         {!canWrite && <div className="live-note">{T(hi, 'You have view-only access for this patient.', 'इस मरीज़ के लिए आपके पास केवल देखने की अनुमति है।')}</div>}
         <h2>{T(hi, 'How was the day?', 'दिन कैसा रहा?')}</h2>
         <p className="form-lead">{T(hi, 'Choose what applies. “Not sure” is always fine — don’t guess.', 'जो लागू हो चुनें। “पता नहीं” भी ठीक है — अनुमान न लगाएँ।')}</p>
+        <VoiceCheckIn key={selectedPatientId} hi={hi} name={name.split(' ')[0]} disabled={!canWrite} onApply={applyVoice} onUndo={undoVoice} />
         <div className="form-section"><label>{T(hi, 'Date', 'तारीख')}</label><input className="live-input" type="date" value={form.observed_on} max={todayISO()} onChange={set('observed_on')} /></div>
-        <div className="form-section"><label>{T(hi, 'Sleep', 'नींद')} <small>{T(hi, 'hours (optional)', 'घंटे (वैकल्पिक)')}</small></label><input className="live-input" type="number" min="0" max="24" step="0.5" value={form.hours} onChange={set('hours')} placeholder="7.5" /><Choices options={enumOptions(SLEEP_QUALITY, hi)} value={form.quality} onChange={set('quality')} /></div>
-        <div className="form-section"><label>{T(hi, 'Appetite', 'भूख')}</label><Choices options={enumOptions(APPETITE, hi)} value={form.appetite} onChange={set('appetite')} /></div>
-        <div className="form-section"><label>{T(hi, 'Mood', 'मनोदशा')}</label><Choices options={enumOptions(MOOD, hi)} value={form.mood} onChange={set('mood')} /></div>
-        <div className="form-section"><label>{T(hi, 'Agitation / restlessness', 'बेचैनी')}</label><Choices options={enumOptions(AGITATION, hi)} value={form.agitation} onChange={set('agitation')} /></div>
-        <div className="form-section"><label>{T(hi, 'Any fall today?', 'क्या आज गिरे?')}</label><Choices options={[['no', T(hi, 'No', 'नहीं')], ['yes', T(hi, 'Yes', 'हाँ')], ['unknown', T(hi, 'Not observed', 'नहीं देखा')]]} value={form.fall} onChange={set('fall')} />
+        <div className={`form-section${glow('hours', 'quality')}`}><label>{T(hi, 'Sleep', 'नींद')} <small>{T(hi, 'hours (optional)', 'घंटे (वैकल्पिक)')}</small></label><input className="live-input" type="number" min="0" max="24" step="0.5" value={form.hours} onChange={set('hours')} placeholder="7.5" /><Choices options={enumOptions(SLEEP_QUALITY, hi)} value={form.quality} onChange={set('quality')} /></div>
+        <div className={`form-section${glow('appetite')}`}><label>{T(hi, 'Appetite', 'भूख')}</label><Choices options={enumOptions(APPETITE, hi)} value={form.appetite} onChange={set('appetite')} /></div>
+        <div className={`form-section${glow('mood')}`}><label>{T(hi, 'Mood', 'मनोदशा')}</label><Choices options={enumOptions(MOOD, hi)} value={form.mood} onChange={set('mood')} /></div>
+        <div className={`form-section${glow('agitation')}`}><label>{T(hi, 'Agitation / restlessness', 'बेचैनी')}</label><Choices options={enumOptions(AGITATION, hi)} value={form.agitation} onChange={set('agitation')} /></div>
+        <div className={`form-section${glow('fall', 'head_struck', 'lost_consciousness', 'able_to_get_up')}`}><label>{T(hi, 'Any fall today?', 'क्या आज गिरे?')}</label><Choices options={[['no', T(hi, 'No', 'नहीं')], ['yes', T(hi, 'Yes', 'हाँ')], ['unknown', T(hi, 'Not observed', 'नहीं देखा')]]} value={form.fall} onChange={set('fall')} />
           {form.fall === 'yes' && <div className="live-fall">
             {[['head_struck', T(hi, 'Did they hit their head?', 'क्या सिर पर चोट लगी?')], ['lost_consciousness', T(hi, 'Did they lose consciousness?', 'क्या बेहोश हुए?')], ['injury_visible', T(hi, 'Any visible injury?', 'कोई दिखने वाली चोट?')], ['able_to_get_up', T(hi, 'Could they get up?', 'क्या उठ पाए?')]].map(([k, q]) => <div key={k}><span>{q}</span><Choices options={TRI(hi)} value={form[k]} onChange={set(k)} /></div>)}
           </div>}
