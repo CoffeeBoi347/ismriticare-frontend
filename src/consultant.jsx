@@ -6,12 +6,13 @@ import { Empty, ErrorNote, Icon, PatientSelector, Pill, Sidebar, Skeleton, Works
 import { SuccessMark, TrendChart } from './viz'
 
 import { AssessmentSummary, PatientAssessments } from './assessments'
+import { DeclineCard, FindingCard, SurakshaPanel, SurakshaRules } from './safety'
 import PrintWorkspace from './print'
 import { GuidedTour } from './tour'
 import { useGuidedTour } from './tourState'
 
-const REVIEW_KIND = { escalation: 'Escalation', abstention: 'Unanswered question', assessment: 'Assessment change' }
-const NAV = [['overview', 'home', 'Overview'], ['reviews', 'bell', 'Review queue'], ['patients', 'user', 'Patients'], ['plans', 'check', 'Care plans'], ['reports', 'report', 'Reports']]
+const REVIEW_KIND = { escalation: 'Escalation', abstention: 'Unanswered question', assessment: 'Assessment change', decline: 'Slow decline' }
+const NAV = [['overview', 'home', 'Overview'], ['reviews', 'bell', 'Review queue'], ['patients', 'user', 'Patients'], ['plans', 'check', 'Care plans'], ['suraksha', 'shield', 'Suraksha rules'], ['reports', 'report', 'Reports']]
 
 export default function ConsultantApp({ me, language, setLanguage, goHome, onSignOut, setNotifications }) {
   const [active, setActive] = useState('overview')
@@ -43,6 +44,7 @@ export default function ConsultantApp({ me, language, setLanguage, goHome, onSig
   else if (active === 'record') body = selectedId ? <PatientRecord key={selectedId} {...shared} patientId={selectedId} openPrintSummary={() => setActive('print-summary')} /> : <Patients {...shared} />
   else if (active === 'print-summary') body = selectedId ? <PrintWorkspace type="doctor" patientId={selectedId} me={me} hi={language === 'hi'} role="consultant" onBack={() => setActive('record')} /> : <Patients {...shared} />
   else if (active === 'plans') body = <Plans {...shared} />
+  else if (active === 'suraksha') body = <SurakshaRules {...shared} />
   else body = <><WorkspaceHeader title="Reports" subtitle="PDF summaries are planned for the next milestone" {...header} /><Empty>Reports are coming soon. Use patient records and timelines for now.</Empty></>
 
   return <div className="workspace consultant-workspace"><Sidebar items={NAV} active={active === 'record' || active === 'print-summary' ? 'patients' : active} setActive={setActive} language={language} setLanguage={setLanguage} goHome={goHome} onSignOut={onSignOut} /><main className="workspace-main"><div className="view-anim" key={`${active}:${selectedId}`}>{body}</div></main>{tourOpen && <GuidedTour role="consultant" active={active} setActive={setActive} language={language} onClose={() => setTourOpen(false)} />}</div>
@@ -110,6 +112,7 @@ function ReviewDetail({ reviewId, onDone }) {
     {review.source_type === 'assistant_message' && source && <blockquote className="live-quote">“{source.body}”<small>Caregiver question · {timeAgo(source.created_at)}</small></blockquote>}
     {review.source_type === 'daily_log' && source && <LogSummary log={source} />}
     {review.source_type === 'assessment' && source && <AssessmentSummary a={source} />}
+    {review.review_type === 'decline' && <DeclineCard patientId={review.patient_id} audience="vaidya" name={review.patient_name?.split(' ')[0]} />}
     <h3 className="live-h3">Recent observations ({ctx.window_days} days)</h3>
     {ctx.recent_observations?.length ? <table className="live-table"><thead><tr><th>Date</th><th>Sleep</th><th>Mood</th><th>Appetite</th><th>Agitation</th><th>Fall</th></tr></thead><tbody>{ctx.recent_observations.map((o) => <tr key={o.observed_on}><td>{o.observed_on}</td><td>{o.sleep_minutes != null ? `${(o.sleep_minutes / 60).toFixed(1)}h` : label(SLEEP_QUALITY, o.sleep_quality)}</td><td>{label(MOOD, o.mood)}</td><td>{label(APPETITE, o.appetite)}</td><td>{label(AGITATION, o.agitation)}</td><td>{o.fall ? '⚠ yes' : o.fall === false ? 'no' : '—'}</td></tr>)}</tbody></table> : <Empty>No check-ins in this window.</Empty>}
     <ErrorNote error={error} />
@@ -173,7 +176,9 @@ function PatientRecord({ header, patientId, setActive, setPatientId, refreshAll,
         ? <TrendChart days={days} logs={logs.data.items} escalations={escalations.data?.items || []} planApprovedAt={plans.data?.[0]?.approved_at} />
         : <Empty>No check-ins in the last two weeks.</Empty>}
     </section>
+    <DeclineCard patientId={patientId} audience="vaidya" name={p?.full_name?.split(' ')[0]} />
     <div data-tour="record-assessments"><PatientAssessments patientId={patientId} /></div>
+    <SurakshaPanel patientId={patientId} audience="vaidya" hi={false} name={p?.full_name?.split(' ')[0]} onOpenRules={() => setActive('suraksha')} />
     <div className="live-record">
       <section className="panel live-section" data-tour="record-profile">
         <span className="eyebrow">Profile</span>
@@ -272,25 +277,57 @@ function PlanForm({ patientId, basedOn, onCancel, onCreated }) {
   const [summary, setSummary] = useState('')
   const [rationale, setRationale] = useState('')
   const [recs, setRecs] = useState([blankRec()])
+  const [sourceRefs, setSourceRefs] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
-  const setRec = (i, k, v) => setRecs((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: v } : r)))
+  const [ai, setAi] = useState(null)
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiError, setAiError] = useState(null)
+  const [warnings, setWarnings] = useState(null)
+  const [ack, setAck] = useState(false)
+  const setRec = (i, k, v) => { setAck(false); setRecs((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: v } : r))) }
+  const planText = () => [title, summary, ...recs.flatMap((r) => [r.text_en, r.text_hi])].filter((x) => x && x.trim()).join(' | ')
+  const involving = (fs, where) => (fs || []).filter((f) => f.herb_in === where || f.drug_in === where)
+  const serious = involving(warnings, 'query').filter((f) => f.severity !== 'low')
+
+  const draftWithAI = async () => {
+    setAiBusy(true); setAiError(null)
+    try {
+      const d = await api.aiDraftCarePlan(patientId)
+      setAi(d); setTitle(d.title); setSummary(d.summary); setRationale(d.rationale); setSourceRefs(d.source_refs || [])
+      setRecs(d.recommendations.map((r) => ({ category: r.category, text_en: r.text_en, text_hi: r.text_hi || '', citations: r.citations || [] })))
+      setWarnings((d.suraksha || []).map((f) => ({ ...f, herb_in: f.herb_in === 'draft' ? 'query' : f.herb_in, drug_in: f.drug_in === 'draft' ? 'query' : f.drug_in })))
+      setAck(false)
+    } catch (err) { setAiError(err) } finally { setAiBusy(false) }
+  }
 
   const submit = async (event) => {
     event.preventDefault()
     setBusy(true); setError(null)
     try {
+      const check = await api.surakshaCheck(planText(), patientId)
+      setWarnings(check.findings)
+      if (involving(check.findings, 'query').some((f) => f.severity !== 'low') && !ack) { setBusy(false); return }
       await api.createCarePlan(patientId, {
         title: title.trim(), summary: summary.trim(), rationale: rationale.trim() || null,
         recommendations: recs.filter((r) => r.text_en.trim() || r.text_hi.trim()).map((r) => ({ category: r.category, text_en: r.text_en.trim() || null, text_hi: r.text_hi.trim() || null })),
-        based_on_plan_id: basedOn || null, submit: true,
+        source_refs: sourceRefs, based_on_plan_id: basedOn || null, submit: true,
       })
       onCreated()
     } catch (err) { setError(err) } finally { setBusy(false) }
   }
+  const ctx = ai?.context || {}
   return <form className="panel profile-section" onSubmit={submit}>
-    <div className="profile-section-heading"><div><span className="eyebrow">New care plan</span><h2>Propose a plan</h2></div></div>
+    <div className="profile-section-heading"><div><span className="eyebrow">New care plan</span><h2>Propose a plan</h2></div>
+      <button type="button" className="ai-btn" disabled={aiBusy} onClick={draftWithAI}><Icon name="chat" size={17} />{aiBusy ? 'AyurParam is drafting…' : ai ? 'Draft again with AyurParam' : 'Draft with AyurParam'}</button></div>
     <div className="live-note">No doses or prescriptions in care plans. Approved plans are shown to caregivers as-is.</div>
+    {aiBusy && <div className="ai-working" role="status"><span className="live-spinner" />Reading the Prakriti, ADL, memory screen and the last 14 days of check-ins, then checking every suggestion against its source. This takes up to a minute on the AI laptop.</div>}
+    <ErrorNote error={aiError} />
+    {ai && <div className={`ai-notice ${ai.saved ? 'saved' : ''}`}>
+      <p><b>{ai.saved ? `AyurParam is offline, so this is the last draft (${timeAgo(ai.generated_at)}).` : `Drafted by AyurParam just now.`}</b>{' '}
+        {ai.recommendations.length} suggestions, each checked against a cited passage{ai.dropped ? `; ${ai.dropped} unsupported or unsafe sentence${ai.dropped === 1 ? ' was' : 's were'} removed` : ''}. Edit anything; nothing reaches the family until a Vaidya approves it.</p>
+      <div className="ai-ctx">{ctx.prakriti?.label && <Pill tone="green">{ctx.prakriti.label}</Pill>}{ctx.adl && <Pill tone="gold">ADL {ctx.adl.score}/{ctx.adl.max}</Pill>}{ctx.cognitive && <Pill tone="blue">Memory screen {ctx.cognitive.score}/{ctx.cognitive.max}</Pill>}{ctx.recent?.sleep_avg_h && <Pill>Sleep {ctx.recent.sleep_avg_h} h avg</Pill>}{ctx.recent?.poor_nights > 0 && <Pill>{ctx.recent.poor_nights} poor nights</Pill>}{ctx.recent?.appetite_low_days > 0 && <Pill>Low appetite {ctx.recent.appetite_low_days} days</Pill>}{ctx.decline?.length > 0 && <Pill tone="red">Slow decline: {ctx.decline.join(', ').replaceAll('_', ' ')}</Pill>}</div>
+    </div>}
     <div className="profile-fields">
       <label className="profile-wide">Title<input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={150} placeholder="Evening routine for better sleep" /></label>
       <label className="profile-wide">Summary<textarea value={summary} onChange={(e) => setSummary(e.target.value)} required maxLength={2000} /></label>
@@ -299,11 +336,18 @@ function PlanForm({ patientId, basedOn, onCancel, onCreated }) {
         <input value={r.text_en} onChange={(e) => setRec(i, 'text_en', e.target.value)} maxLength={500} placeholder="Recommendation (English)" />
         <input value={r.text_hi} onChange={(e) => setRec(i, 'text_hi', e.target.value)} maxLength={500} placeholder="सुझाव (हिन्दी)" />
         <button type="button" className="secondary-btn" onClick={() => setRecs((rs) => rs.filter((_, j) => j !== i))} disabled={recs.length === 1} aria-label="Remove"><Icon name="trash" size={16} /></button>
+        {r.citations?.length > 0 && <small className="ai-cite">Source: {r.citations.map((c) => [c.work, c.section].filter(Boolean).join(' — ')).join('; ')}</small>}
       </div>)}
       <button type="button" className="secondary-btn" onClick={() => setRecs((rs) => [...rs, blankRec()])}><Icon name="plus" size={16} /> Add recommendation</button>
       <label className="profile-wide">Rationale (Vaidya-only)<textarea value={rationale} onChange={(e) => setRationale(e.target.value)} maxLength={4000} /></label>
     </div>
+    {warnings && involving(warnings, 'query').length > 0 && <div className="sk-plan-warn">
+      <h3><Icon name="shield" size={18} /> Suraksha: this plan clashes with the patient's medicines</h3>
+      {involving(warnings, 'query').map((f) => <FindingCard key={f.rule_id} f={f} hi={false} queryLabel="this plan" />)}
+      {serious.length > 0 && <label className="sk-ack"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /> I've reviewed these warnings and the plan accounts for them</label>}
+    </div>}
+    {warnings && !involving(warnings, 'query').length && <p className="sk-clear"><Icon name="check" size={16} />Suraksha: no known clash between this plan and the patient's medicines.</p>}
     <ErrorNote error={error} />
-    <div className="profile-save-row"><button type="button" className="secondary-btn" onClick={onCancel}>Cancel</button><button className="primary-btn" type="submit" disabled={busy}>{busy ? 'Submitting…' : 'Submit for approval'}</button></div>
+    <div className="profile-save-row"><button type="button" className="secondary-btn" onClick={onCancel}>Cancel</button><button className="primary-btn" type="submit" disabled={busy || (serious.length > 0 && !ack)}>{busy ? 'Checking and submitting…' : 'Submit for approval'}</button></div>
   </form>
 }

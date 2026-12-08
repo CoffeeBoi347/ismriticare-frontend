@@ -9,6 +9,7 @@ import {
 import { Empty, ErrorNote, Icon, PatientSelector, Pill, Sidebar, Skeleton, WorkspaceHeader } from './ui'
 import { SafetyTrace, SuccessMark, TrendChart } from './viz'
 import { AssessmentsPage } from './assessments'
+import { DeclineCard, SurakshaPanel } from './safety'
 import PrintWorkspace from './print'
 import { GuidedTour } from './tour'
 import { useGuidedTour } from './tourState'
@@ -96,6 +97,7 @@ function Overview({ hi, me, list, selected, selectedPatientId, setSelectedPatien
       </section>
       <section className="panel quick-panel"><div className="panel-head"><div><span className="eyebrow">{T(hi, 'Quick actions', 'जल्दी शुरू करें')}</span><h2>{T(hi, 'What would you like to do?', 'आज क्या करें?')}</h2></div></div><button className="quick-action" onClick={() => setActive('checkin')}><span className="quick-icon green"><Icon name="check" /></span><span><strong>{T(hi, 'Complete daily check-in', 'दैनिक चेक-इन')}</strong><small>{T(hi, 'About 2 minutes', 'लगभग 2 मिनट')}</small></span><Icon name="chevron" size={18} /></button><button className="quick-action" onClick={() => setActive('assistant')}><span className="quick-icon gold"><Icon name="chat" /></span><span><strong>{T(hi, 'Ask the care assistant', 'सहायक से पूछें')}</strong><small>{T(hi, 'Answers with sources', 'स्रोतों सहित उत्तर')}</small></span><Icon name="chevron" size={18} /></button></section>
     </div>
+    <DeclineCard key={`dc-${selectedPatientId}`} patientId={selectedPatientId} hi={hi} name={selected.full_name.split(' ')[0]} />
     <div className="metric-grid">
       <Metric icon="moon" label={T(hi, 'Sleep', 'नींद')} value={log ? (log.sleep?.duration_minutes != null ? `${(log.sleep.duration_minutes / 60).toFixed(1)} h` : label(SLEEP_QUALITY, log.sleep?.quality, hi)) : '—'} note={log ? label(SLEEP_QUALITY, log.sleep?.quality, hi) : ''} tone="green" />
       <Metric icon="heart" label={T(hi, 'Mood', 'मनोदशा')} value={log ? label(MOOD, log.mood, hi) : '—'} note={log ? friendlyDate(log.observed_on, hi) : ''} tone="rose" />
@@ -113,6 +115,7 @@ function Overview({ hi, me, list, selected, selectedPatientId, setSelectedPatien
         <small className="live-meta">{T(hi, `Approved ${timeAgo(cp.approved_at, hi)}`, `स्वीकृत ${timeAgo(cp.approved_at, hi)}`)}</small>
       </div>)}
     </section>
+    <SurakshaPanel key={`sk-${selectedPatientId}`} patientId={selectedPatientId} hi={hi} name={selected.full_name.split(' ')[0]} />
     <section className="panel live-section">
       <div className="panel-head"><div><span className="eyebrow">{T(hi, 'Safety alerts', 'सुरक्षा अलर्ट')}</span><h2>{T(hi, 'Escalations', 'एस्केलेशन')}</h2></div></div>
       <ErrorNote error={escalations.error} onRetry={escalations.reload} />

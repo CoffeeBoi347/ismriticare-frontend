@@ -152,5 +152,17 @@ export const api = {
   assessments: (patientId, kind) => request(`/patients/${enc(patientId)}/assessments`, { query: { kind, limit: 50 } }),
   createAssessment: (patientId, body) => request(`/patients/${enc(patientId)}/assessments`, { method: 'POST', body }),
   myCaregiverChecks: () => request('/me/caregiver-checks'),
+
+  // Silent decline, Suraksha herb-medicine check, AyurParam care-plan draft
+  decline: (patientId) => request(`/patients/${enc(patientId)}/decline`),
+  suraksha: (patientId) => request(`/patients/${enc(patientId)}/suraksha`),
+  surakshaCheck: (text, patientId) => request('/suraksha/check', { method: 'POST', body: { text, patient_id: patientId || null } }),
+  surakshaRules: (status) => request('/suraksha/rules', { query: { status } }),
+  editRule: (id, body) => request(`/suraksha/rules/${enc(id)}`, { method: 'PATCH', body }),
+  explainRule: (id, version) => request(`/suraksha/rules/${enc(id)}/explain`, { method: 'POST', body: { expected_version: version } }),
+  approveRule: (id, version, note) => request(`/suraksha/rules/${enc(id)}/approve`, { method: 'POST', body: { expected_version: version, note: note || null } }),
+  retireRule: (id, version, note) => request(`/suraksha/rules/${enc(id)}/retire`, { method: 'POST', body: { expected_version: version, note: note || null } }),
+  ruleToDraft: (id, version, note) => request(`/suraksha/rules/${enc(id)}/return-to-draft`, { method: 'POST', body: { expected_version: version, note: note || null } }),
+  aiDraftCarePlan: (patientId) => request(`/patients/${enc(patientId)}/care-plans/ai-draft`, { method: 'POST' }),
   createCaregiverCheck: (answers) => request('/me/caregiver-checks', { method: 'POST', body: { answers } }),
 }
