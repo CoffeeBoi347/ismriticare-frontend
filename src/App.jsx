@@ -7,6 +7,8 @@ import CaregiverApp from './caregiver'
 import AdminApp from './admin'
 import { AuthPage, ResetPasswordPage, VerificationScreen } from './auth'
 import ConsultantApp from './consultant'
+import CounsellorApp from './counselling'
+import { TrackerPage } from './location'
 import './App.css'
 import './live.css'
 import './theme.css'
@@ -141,6 +143,10 @@ function App() {
     clearNotifications: () => { setReadIds((s) => new Set([...s, ...notifications.map((n) => n.id)])); setNotifications([]) },
   }
 
+  // A patient's phone opened the tracker link: no sign-in, just share location with the device key.
+  const trackerKey = /^#\/tracker\/([\w-]{16,64})/.exec(window.location.hash)?.[1]
+  if (trackerKey) return <ThemeContext.Provider value={themeValue}><TrackerPage deviceKey={trackerKey} /></ThemeContext.Provider>
+
   if (view === 'reset' && session) {
     return <ThemeContext.Provider value={themeValue}><ResetPasswordPage goHome={() => setView('home')} onDone={() => setView('workspace')} /></ThemeContext.Provider>
   }
@@ -165,6 +171,7 @@ function App() {
       const awaitingVerification = me.data.role === 'caregiver' && me.data.vaidya_application && !caregiverMode
       if (me.data.role === 'admin') body = <AdminApp {...shared} />
       else if (me.data.role === 'consultant') body = <ConsultantApp {...shared} />
+      else if (me.data.role === 'counsellor') body = <CounsellorApp {...shared} />
       else if (awaitingVerification) body = <VerificationScreen me={me.data} refreshMe={me.reload} onSignOut={signOutUser} goHome={() => setView('home')} onContinue={() => setCaregiverMode(true)} />
       else body = <CaregiverApp {...shared} />
     }

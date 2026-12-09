@@ -180,12 +180,13 @@ function QrForm({ language, contact, setContact, text, qrError }) {
       <label>{T(language, 'Name on card', 'कार्ड पर नाम')}<input value={contact.patientName || ''} onChange={update('patientName')} placeholder={T(language, 'Patient first name', 'मरीज़ का पहला नाम')} maxLength={40} /></label>
       <label>{T(language, 'Contact name', 'संपर्क का नाम')}<input value={contact.name} onChange={update('name')} maxLength={40} /></label>
       <label>{T(language, 'Relation', 'संबंध')}<input value={contact.relation} onChange={update('relation')} maxLength={30} required /></label>
-      <label>{T(language, 'Phone', 'फ़ोन')}<input type="tel" value={contact.phone} onChange={update('phone')} placeholder="+91 98765 43210" /></label>
-      <label>{T(language, 'Second phone (optional)', 'दूसरा फ़ोन (वैकल्पिक)')}<input type="tel" value={contact.secondPhone} onChange={update('secondPhone')} placeholder="+91 98765 43210" /></label>
+      <label>{T(language, 'Phone', 'फ़ोन')}<input type="tel" inputMode="tel" value={contact.phone} onChange={update('phone')} placeholder={T(language, 'Type a 10-digit mobile', '10 अंकों का मोबाइल लिखें')} /></label>
+      <label>{T(language, 'Second phone (optional)', 'दूसरा फ़ोन (वैकल्पिक)')}<input type="tel" inputMode="tel" value={contact.secondPhone} onChange={update('secondPhone')} placeholder={T(language, 'Optional', 'वैकल्पिक')} /></label>
     </div>
     <p>{T(language, 'QR message', 'QR संदेश')}: {text}</p>
     {(!contact.name.trim() || !contact.relation.trim()) && <p className="print-form-error" role="alert">{T(language, 'Add a contact name and relation to enable printing.', 'प्रिंट सक्षम करने के लिए संपर्क का नाम और संबंध भरें।')}</p>}
-    {(!contact.phone || invalid) && <p className="print-form-error" role="alert">{T(language, 'Enter valid Indian mobile number(s): 10 digits, starting 6–9.', 'मान्य भारतीय मोबाइल नंबर भरें: 10 अंक, 6–9 से शुरू।')}</p>}
+    {!contact.phone.trim() && <p className="print-form-error" role="alert">{T(language, 'Add the phone number to call. It is empty right now.', 'कॉल करने का फ़ोन नंबर भरें। अभी यह खाली है।')}</p>}
+    {invalid && <p className="print-form-error" role="alert">{T(language, 'That doesn’t look like an Indian mobile number: 10 digits starting 6–9 (with or without +91).', 'यह भारतीय मोबाइल नंबर नहीं लगता: 6–9 से शुरू होने वाले 10 अंक (+91 के साथ या बिना)।')}</p>}
     {qrError && <p className="print-form-error" role="alert">{qrError}</p>}
   </section>
 }

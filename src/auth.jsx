@@ -13,13 +13,17 @@ const COUNCILS = [
   'Kerala State Medical Councils (Travancore-Cochin)',
   'Uttar Pradesh Bhartiya Chikitsa Parishad',
 ]
-const EMPTY_VAIDYA = { qualification: 'BAMS', registration_number: '', council: '', experience_years: '', clinic: '' }
+const EMPTY_VAIDYA = { applies_as: 'vaidya', qualification: 'BAMS', registration_number: '', council: '', experience_years: '', clinic: '' }
+// Psychologists / psychotherapists who counsel caregivers register with the Rehabilitation Council of India.
+const COUNSELLOR_QUALIFICATIONS = ['M.Phil Clinical Psychology', 'PsyD / PhD Clinical Psychology', 'M.Phil Psychiatric Social Work', 'MA / MSc Psychology + PG Diploma in Counselling']
+const EMPTY_COUNSELLOR = { applies_as: 'counsellor', qualification: COUNSELLOR_QUALIFICATIONS[0], registration_number: '', council: 'Rehabilitation Council of India', experience_years: '', clinic: '' }
 const RESEND_SECONDS = 60
 
 /** Clean up a Vaidya application form for the API / signup metadata. */
 function applicationBody(v) {
   const years = String(v.experience_years).trim()
   return {
+    applies_as: v.applies_as || 'vaidya',
     qualification: v.qualification.trim(),
     registration_number: v.registration_number.trim(),
     council: v.council.trim(),
@@ -62,11 +66,13 @@ function AuthShell({ goHome, children, story }) {
 
 function VaidyaFields({ value, onChange }) {
   const set = (key) => (e) => onChange({ ...value, [key]: e.target.value })
+  const counsellor = value.applies_as === 'counsellor'
+  const quals = counsellor ? COUNSELLOR_QUALIFICATIONS : QUALIFICATIONS
   return <fieldset className="vaidya-fields">
     <legend>Your practice details</legend>
-    <label>Qualification<select value={value.qualification} onChange={set('qualification')} required>{QUALIFICATIONS.map((q) => <option key={q}>{q}</option>)}</select></label>
-    <label>Registration number<input value={value.registration_number} onChange={set('registration_number')} required minLength={3} maxLength={40} pattern="[A-Za-z0-9][A-Za-z0-9/\-. ]*" title="Letters, numbers, / - . and spaces" placeholder="As printed on your registration certificate" /></label>
-    <label>Registering council or board<input list="ayur-councils" value={value.council} onChange={set('council')} required minLength={2} maxLength={120} placeholder="e.g. Maharashtra Council of Indian Medicine" /></label>
+    <label>Qualification<select value={value.qualification} onChange={set('qualification')} required>{quals.map((q) => <option key={q}>{q}</option>)}</select></label>
+    <label>{counsellor ? 'RCI registration (CRR) number' : 'Registration number'}<input value={value.registration_number} onChange={set('registration_number')} required minLength={3} maxLength={40} pattern="[A-Za-z0-9][A-Za-z0-9/\-. ]*" title="Letters, numbers, / - . and spaces" placeholder="As printed on your registration certificate" /></label>
+    <label>Registering council or board<input list={counsellor ? undefined : 'ayur-councils'} value={value.council} onChange={set('council')} required minLength={2} maxLength={120} placeholder={counsellor ? 'Rehabilitation Council of India' : 'e.g. Maharashtra Council of Indian Medicine'} /></label>
     <datalist id="ayur-councils">{COUNCILS.map((c) => <option key={c} value={c} />)}</datalist>
     <div className="vaidya-row">
       <label>Years in practice<input type="number" min="0" max="70" inputMode="numeric" value={value.experience_years} onChange={set('experience_years')} placeholder="Optional" /></label>
@@ -80,6 +86,7 @@ export function AuthPage({ language, onAuthenticated, goHome }) {
   const [method, setMethod] = useState('email')
   const [accountType, setAccountType] = useState('caregiver')
   const [vaidya, setVaidya] = useState(EMPTY_VAIDYA)
+  const chooseType = (t) => { setAccountType(t); if (t !== 'caregiver' && vaidya.applies_as !== t) setVaidya(t === 'counsellor' ? EMPTY_COUNSELLOR : EMPTY_VAIDYA) }
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
@@ -123,7 +130,7 @@ export function AuthPage({ language, onAuthenticated, goHome }) {
     // The DB trigger creates the profile from this metadata. The account is ALWAYS a caregiver account;
     // Vaidya details become a pending application that an admin must approve.
     const data = { full_name: name.trim(), phone: method === 'phone' ? phone.trim() : undefined, preferred_language: language }
-    if (accountType === 'vaidya') data.vaidya_application = applicationBody(vaidya)
+    if (accountType !== 'caregiver') data.vaidya_application = applicationBody(vaidya)
     const { data: res, error: err } = await supabase.auth.signUp({
       ...identity(), password, options: { data, emailRedirectTo: window.location.origin },
     })
@@ -156,7 +163,7 @@ export function AuthPage({ language, onAuthenticated, goHome }) {
 
   const heading = {
     signin: ['Welcome back', 'Sign in with your email or mobile number and password.'],
-    signup: ['Create your account', accountType === 'vaidya' ? 'Vaidya accounts are verified by our team before they can see patients.' : 'Start with your email address or mobile number.'],
+    signup: ['Create your account', accountType === 'vaidya' ? 'Vaidya accounts are verified by our team before they can see patients.' : accountType === 'counsellor' ? 'Counsellor accounts are verified against the RCI register before caregivers are matched with you.' : 'Start with your email address or mobile number.'],
     otp: ['Sign in with a code', codeSent ? 'Enter the code we just sent you.' : 'We\'ll send a one-time code. No password needed.'],
     forgot: ['Reset your password', 'Enter your account email and we\'ll send you a reset link.'],
   }[mode]
@@ -178,8 +185,9 @@ export function AuthPage({ language, onAuthenticated, goHome }) {
       {notice && <div className="auth-notice" role="status">{notice}</div>}
 
       {mode === 'signup' && <div className="account-type" role="radiogroup" aria-label="Account type">
-        <button type="button" role="radio" aria-checked={accountType === 'caregiver'} className={accountType === 'caregiver' ? 'active' : ''} onClick={() => setAccountType('caregiver')}><Icon name="heart" size={18} /><span><strong>Family caregiver</strong><small>Care for a parent or relative</small></span></button>
-        <button type="button" role="radio" aria-checked={accountType === 'vaidya'} className={accountType === 'vaidya' ? 'active' : ''} onClick={() => setAccountType('vaidya')}><Icon name="shield" size={18} /><span><strong>Vaidya</strong><small>Registered Ayurveda doctor</small></span></button>
+        <button type="button" role="radio" aria-checked={accountType === 'caregiver'} className={accountType === 'caregiver' ? 'active' : ''} onClick={() => chooseType('caregiver')}><Icon name="heart" size={18} /><span><strong>Family caregiver</strong><small>Care for a parent or relative</small></span></button>
+        <button type="button" role="radio" aria-checked={accountType === 'vaidya'} className={accountType === 'vaidya' ? 'active' : ''} onClick={() => chooseType('vaidya')}><Icon name="shield" size={18} /><span><strong>Vaidya</strong><small>Registered Ayurveda doctor</small></span></button>
+        <button type="button" role="radio" aria-checked={accountType === 'counsellor'} className={accountType === 'counsellor' ? 'active' : ''} onClick={() => chooseType('counsellor')}><Icon name="chat" size={18} /><span><strong>Counsellor</strong><small>Psychologist for caregivers</small></span></button>
       </div>}
 
       {methodTabs}
@@ -217,15 +225,15 @@ export function AuthPage({ language, onAuthenticated, goHome }) {
       </form>}
 
       {mode === 'signup' && <form className="auth-form" onSubmit={signUp}>
-        <label>Full name<input autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={50} placeholder={accountType === 'vaidya' ? 'Dr. First Last' : 'Your name'} /></label>
+        <label>Full name<input autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={50} placeholder={accountType === 'caregiver' ? 'Your name' : 'Dr. First Last'} /></label>
         {idField}
         <label>Password<input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength="8" maxLength="72" required placeholder="At least 8 characters" /></label>
-        {accountType === 'vaidya' && <VaidyaFields value={vaidya} onChange={setVaidya} />}
-        <button className="primary-btn auth-submit" type="submit" disabled={busy || !supabaseConfigured}>{busy ? 'Creating account…' : accountType === 'vaidya' ? 'Create account and request verification' : 'Create account'}</button>
+        {accountType !== 'caregiver' && <VaidyaFields value={vaidya} onChange={setVaidya} />}
+        <button className="primary-btn auth-submit" type="submit" disabled={busy || !supabaseConfigured}>{busy ? 'Creating account…' : accountType !== 'caregiver' ? 'Create account and request verification' : 'Create account'}</button>
       </form>}
 
       <p className="auth-switch">{mode === 'signup' ? 'Already have an account?' : 'New to iSmritiCare?'} <button type="button" onClick={() => go(mode === 'signup' ? 'signin' : 'signup')}>{mode === 'signup' ? 'Sign in' : 'Create account'}</button></p>
-      <p className="auth-privacy"><Icon name="shield" size={14} /> {mode === 'signup' && accountType === 'vaidya'
+      <p className="auth-privacy"><Icon name="shield" size={14} /> {mode === 'signup' && accountType !== 'caregiver'
         ? 'We check your registration with your council before you can see any patient.'
         : 'Vaidya accounts are verified by the iSmritiCare team.'}</p>
     </AuthShell>
@@ -271,7 +279,7 @@ export function ResetPasswordPage({ goHome, onDone }) {
 /** A caregiver account with a Vaidya application that is pending or was rejected. */
 export function VerificationScreen({ me, refreshMe, onSignOut, goHome, onContinue }) {
   const app = me.vaidya_application
-  const [form, setForm] = useState(() => ({ ...EMPTY_VAIDYA, qualification: app.qualification, council: app.council, registration_number: app.registration_number, experience_years: app.experience_years ?? '', clinic: app.clinic || '' }))
+  const [form, setForm] = useState(() => ({ ...(app.applies_as === 'counsellor' ? EMPTY_COUNSELLOR : EMPTY_VAIDYA), qualification: app.qualification, council: app.council, registration_number: app.registration_number, experience_years: app.experience_years ?? '', clinic: app.clinic || '' }))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const pending = app.status === 'pending'
@@ -283,10 +291,12 @@ export function VerificationScreen({ me, refreshMe, onSignOut, goHome, onContinu
   }
 
   const story = <>
-    <span className="eyebrow">Vaidya verification</span>
+    <span className="eyebrow">{app.applies_as === 'counsellor' ? 'Counsellor verification' : 'Vaidya verification'}</span>
     <h1>{pending ? 'We\'re checking your registration.' : 'We couldn\'t verify your registration.'}</h1>
     <p>{pending
-      ? 'A member of the iSmritiCare team checks every Vaidya against their council register before they can see any patient. This usually takes up to a day.'
+      ? (app.applies_as === 'counsellor'
+        ? 'A member of the iSmritiCare team checks every counsellor against the RCI register before any caregiver is matched with them. This usually takes up to a day.'
+        : 'A member of the iSmritiCare team checks every Vaidya against their council register before they can see any patient. This usually takes up to a day.')
       : 'Check the details below, correct them, and send your application again.'}</p>
   </>
 

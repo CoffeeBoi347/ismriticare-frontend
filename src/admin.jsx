@@ -6,16 +6,18 @@ import { Empty, ErrorNote, Icon, Pill, Sidebar, Skeleton, WorkspaceHeader } from
 import { SuccessMark } from './viz'
 import { GuidedTour } from './tour'
 import { useGuidedTour } from './tourState'
+import { AdminCounselling } from './counselling'
 
 const T = (hi, en, hindi) => (hi ? hindi : en)
 const navItems = (hi) => [
   ['overview', 'home', T(hi, 'Overview', 'सारांश')],
-  ['verify', 'shield', T(hi, 'Vaidya verification', 'वैद्य सत्यापन')],
+  ['verify', 'shield', T(hi, 'Verification', 'सत्यापन')],
+  ['counselling', 'chat', T(hi, 'Counselling', 'काउंसलिंग')],
   ['safety', 'alert', T(hi, 'Safety events', 'सुरक्षा घटनाएँ')],
   ['users', 'user', T(hi, 'Users', 'उपयोगकर्ता')],
   ['audit', 'report', T(hi, 'Audit log', 'ऑडिट लॉग')],
 ]
-const ROLE_LABEL = { caregiver: ['Caregiver', 'देखभालकर्ता'], consultant: ['Vaidya', 'वैद्य'], admin: ['Admin', 'एडमिन'] }
+const ROLE_LABEL = { caregiver: ['Caregiver', 'देखभालकर्ता'], consultant: ['Vaidya', 'वैद्य'], admin: ['Admin', 'एडमिन'], counsellor: ['Counsellor', 'काउंसलर'] }
 const roleName = (role, hi) => T(hi, ROLE_LABEL[role]?.[0] || role, ROLE_LABEL[role]?.[1] || role)
 const AI_LABEL = { ok: ['green', 'Online', 'चालू'], unreachable: ['red', 'Unreachable', 'पहुँच से बाहर'], missing: ['red', 'Not configured', 'सेट नहीं'], mock: ['gold', 'Mock mode', 'मॉक मोड'] }
 const AUDIT_FILTERS = [['', 'All', 'सभी'], ['vaidya_application', 'Verification', 'सत्यापन'], ['escalation', 'Escalations', 'एस्केलेशन'], ['admin', 'Admin actions', 'एडमिन कार्य'], ['auth', 'Sign-ins', 'साइन-इन'], ['patient', 'Patients', 'मरीज़'], ['assistant', 'Assistant', 'सहायक']]
@@ -44,6 +46,7 @@ export default function AdminApp({ me, language, setLanguage, goHome, onSignOut,
   let body
   if (active === 'verify') body = <Verification {...shared} />
   else if (active === 'safety') body = <Safety {...shared} />
+  else if (active === 'counselling') body = <AdminCounselling {...shared} />
   else if (active === 'users') body = <Users {...shared} />
   else if (active === 'audit') body = <AuditLog {...shared} />
   else body = <Overview {...shared} />
@@ -123,7 +126,7 @@ function Verification({ hi, header, overview }) {
   const items = apps.data || []
   const refresh = () => { apps.reload(); overview.reload() }
   return <>
-    <WorkspaceHeader title={T(hi, 'Vaidya verification', 'वैद्य सत्यापन')} subtitle={T(hi, 'Check each doctor against their council register before approving', 'स्वीकृति से पहले हर डॉक्टर को उनकी परिषद के रजिस्टर में जाँचें')} {...header} />
+    <WorkspaceHeader title={T(hi, 'Verification', 'सत्यापन')} subtitle={T(hi, 'Check each Vaidya (NCISM / state board) and counsellor (RCI) against their register before approving', 'स्वीकृति से पहले हर वैद्य (NCISM / राज्य बोर्ड) और काउंसलर (RCI) को उनके रजिस्टर में जाँचें')} {...header} />
     <div className="admin-tabs" role="tablist" data-tour="admin-verification">{Object.entries(APP_STATUS).map(([k, [en, hin]]) =>
       <button key={k} role="tab" aria-selected={status === k} className={status === k ? 'active' : ''} onClick={() => setStatus(k)}>{T(hi, en, hin)}</button>)}</div>
     <ErrorNote error={apps.error} onRetry={apps.reload} />
@@ -149,6 +152,7 @@ function ApplicationCard({ a, hi, onDone }) {
     <div className="admin-app-head">
       <div className="avatar">{initials(a.full_name || a.email || '?')}</div>
       <div><h3>{a.full_name || T(hi, 'Name not given', 'नाम नहीं दिया')}</h3><small>{a.email || T(hi, 'email unknown', 'ईमेल अज्ञात')} · {T(hi, 'applied', 'आवेदन')} {timeAgo(a.submitted_at, hi)}</small></div>
+      <Pill tone={a.applies_as === 'counsellor' ? 'blue' : 'green'}>{a.applies_as === 'counsellor' ? T(hi, 'Counsellor', 'काउंसलर') : T(hi, 'Vaidya', 'वैद्य')}</Pill>
       <Pill tone={a.status === 'approved' ? 'green' : a.status === 'rejected' ? 'red' : 'gold'}>{T(hi, statusEn, statusHi)}</Pill>
     </div>
     <dl className="admin-kv">
@@ -177,7 +181,7 @@ function ApplicationCard({ a, hi, onDone }) {
         : <div className="admin-decide">
           <label>{T(hi, 'Note for the record (optional)', 'रिकॉर्ड के लिए टिप्पणी (वैकल्पिक)')}<input value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} placeholder={T(hi, 'e.g. Verified on MCIM register, 7 Dec', 'जैसे: MCIM रजिस्टर में जाँचा, 7 दिसंबर')} /></label>
           <div className="live-actions">
-            <button className="primary-btn" disabled={busy} onClick={() => decide(() => api.approveApplication(a.application_id, note.trim()))}><Icon name="check" size={17} /> {T(hi, 'Approve as Vaidya', 'वैद्य के रूप में स्वीकृत करें')}</button>
+            <button className="primary-btn" disabled={busy} onClick={() => decide(() => api.approveApplication(a.application_id, note.trim()))}><Icon name="check" size={17} /> {a.applies_as === 'counsellor' ? T(hi, 'Approve as counsellor', 'काउंसलर के रूप में स्वीकृत करें') : T(hi, 'Approve as Vaidya', 'वैद्य के रूप में स्वीकृत करें')}</button>
             <button className="secondary-btn" disabled={busy} onClick={() => { setRejecting(true); setNote('') }}>{T(hi, 'Reject…', 'अस्वीकार…')}</button>
           </div>
         </div>}

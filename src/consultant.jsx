@@ -6,12 +6,13 @@ import { Empty, ErrorNote, Icon, PatientSelector, Pill, Sidebar, Skeleton, Works
 import { SuccessMark, TrendChart } from './viz'
 
 import { AssessmentSummary, PatientAssessments } from './assessments'
+import { PatientVitals, VitalsSummary } from './vitals'
 import { DeclineCard, FindingCard, SurakshaPanel, SurakshaRules } from './safety'
 import PrintWorkspace from './print'
 import { GuidedTour } from './tour'
 import { useGuidedTour } from './tourState'
 
-const REVIEW_KIND = { escalation: 'Escalation', abstention: 'Unanswered question', assessment: 'Assessment change', decline: 'Slow decline' }
+const REVIEW_KIND = { escalation: 'Escalation', abstention: 'Unanswered question', assessment: 'Assessment change', decline: 'Slow decline', vitals: 'Vitals flag' }
 const NAV = [['overview', 'home', 'Overview'], ['reviews', 'bell', 'Review queue'], ['patients', 'user', 'Patients'], ['plans', 'check', 'Care plans'], ['suraksha', 'shield', 'Suraksha rules'], ['reports', 'report', 'Reports']]
 
 export default function ConsultantApp({ me, language, setLanguage, goHome, onSignOut, setNotifications }) {
@@ -111,7 +112,8 @@ function ReviewDetail({ reviewId, onDone }) {
     {escalation && <p className="live-meta">Trigger: <b>{label(TRIGGERS, escalation.trigger_type)}</b> · Status: <b>{label(ESC_STATUS, escalation.status)}</b> · Rules: {escalation.rule_ids?.join(', ')}</p>}
     {review.source_type === 'assistant_message' && source && <blockquote className="live-quote">“{source.body}”<small>Caregiver question · {timeAgo(source.created_at)}</small></blockquote>}
     {review.source_type === 'daily_log' && source && <LogSummary log={source} />}
-    {review.source_type === 'assessment' && source && <AssessmentSummary a={source} />}
+    {review.source_type === 'assessment' && source && <AssessmentSummary a={{ ...source, assessment_id: source.id }} />}
+    {review.source_type === 'vitals' && source && <VitalsSummary r={source} />}
     {review.review_type === 'decline' && <DeclineCard patientId={review.patient_id} audience="vaidya" name={review.patient_name?.split(' ')[0]} />}
     <h3 className="live-h3">Recent observations ({ctx.window_days} days)</h3>
     {ctx.recent_observations?.length ? <table className="live-table"><thead><tr><th>Date</th><th>Sleep</th><th>Mood</th><th>Appetite</th><th>Agitation</th><th>Fall</th></tr></thead><tbody>{ctx.recent_observations.map((o) => <tr key={o.observed_on}><td>{o.observed_on}</td><td>{o.sleep_minutes != null ? `${(o.sleep_minutes / 60).toFixed(1)}h` : label(SLEEP_QUALITY, o.sleep_quality)}</td><td>{label(MOOD, o.mood)}</td><td>{label(APPETITE, o.appetite)}</td><td>{label(AGITATION, o.agitation)}</td><td>{o.fall ? '⚠ yes' : o.fall === false ? 'no' : '—'}</td></tr>)}</tbody></table> : <Empty>No check-ins in this window.</Empty>}
@@ -178,6 +180,7 @@ function PatientRecord({ header, patientId, setActive, setPatientId, refreshAll,
     </section>
     <DeclineCard patientId={patientId} audience="vaidya" name={p?.full_name?.split(' ')[0]} />
     <div data-tour="record-assessments"><PatientAssessments patientId={patientId} /></div>
+    <PatientVitals patientId={patientId} />
     <SurakshaPanel patientId={patientId} audience="vaidya" hi={false} name={p?.full_name?.split(' ')[0]} onOpenRules={() => setActive('suraksha')} />
     <div className="live-record">
       <section className="panel live-section" data-tour="record-profile">

@@ -154,6 +154,8 @@ export const api = {
   myCaregiverChecks: () => request('/me/caregiver-checks'),
 
   // Silent decline, Suraksha herb-medicine check, AyurParam care-plan draft
+  assessmentSchedule: (patientId) => request(`/patients/${enc(patientId)}/assessment-schedule`),
+  setAssessmentSchedule: (patientId, kind, intervalDays) => request(`/patients/${enc(patientId)}/assessment-schedule`, { method: 'PUT', body: { kind, interval_days: intervalDays } }),
   decline: (patientId) => request(`/patients/${enc(patientId)}/decline`),
   suraksha: (patientId) => request(`/patients/${enc(patientId)}/suraksha`),
   surakshaCheck: (text, patientId) => request('/suraksha/check', { method: 'POST', body: { text, patient_id: patientId || null } }),
@@ -165,4 +167,29 @@ export const api = {
   ruleToDraft: (id, version, note) => request(`/suraksha/rules/${enc(id)}/return-to-draft`, { method: 'POST', body: { expected_version: version, note: note || null } }),
   aiDraftCarePlan: (patientId) => request(`/patients/${enc(patientId)}/care-plans/ai-draft`, { method: 'POST' }),
   createCaregiverCheck: (answers) => request('/me/caregiver-checks', { method: 'POST', body: { answers } }),
+
+  // Vitals
+  vitals: (patientId, days = 60) => request(`/patients/${enc(patientId)}/vitals`, { query: { days } }),
+  addVitals: (patientId, body) => request(`/patients/${enc(patientId)}/vitals`, { method: 'POST', body }),
+  vitalsReading: (patientId, id) => request(`/patients/${enc(patientId)}/vitals/${enc(id)}`),
+  setDiabetic: (patientId, diabetic) => request(`/patients/${enc(patientId)}/vitals-settings`, { method: 'PUT', body: { diabetic } }),
+
+  // Live location + safe zone
+  location: (patientId, minutes = 120) => request(`/patients/${enc(patientId)}/location`, { query: { minutes } }),
+  trackerSetup: (patientId) => request(`/patients/${enc(patientId)}/tracker`),
+  createTracker: (patientId, label) => request(`/patients/${enc(patientId)}/tracker`, { method: 'POST', body: { label } }),
+  removeTracker: (patientId) => request(`/patients/${enc(patientId)}/tracker`, { method: 'DELETE' }),
+  setSafeZone: (patientId, body) => request(`/patients/${enc(patientId)}/safe-zone`, { method: 'PUT', body }),
+  // public: the tracker page posts with the device key, no sign-in
+  sendFix: (body) => request('/track', { method: 'POST', body }),
+
+  // Counselling for caregivers
+  myCounselling: () => request('/me/counselling-requests'),
+  askCounselling: (body) => request('/me/counselling-requests', { method: 'POST', body }),
+  cancelCounselling: (id) => request(`/me/counselling-requests/${enc(id)}/cancel`, { method: 'POST' }),
+  counsellorRequests: () => request('/counsellor/requests'),
+  updateSession: (id, body) => request(`/counsellor/requests/${enc(id)}`, { method: 'PATCH', body }),
+  adminCounselling: (status = 'active') => request('/admin/counselling-requests', { query: { status } }),
+  adminCounsellors: () => request('/admin/counsellors'),
+  assignCounsellor: (id, counsellorUserId) => request(`/admin/counselling-requests/${enc(id)}/assign`, { method: 'POST', body: { counsellor_user_id: counsellorUserId } }),
 }

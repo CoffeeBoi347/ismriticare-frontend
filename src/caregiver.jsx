@@ -9,8 +9,11 @@ import {
 import { Empty, ErrorNote, Icon, PatientSelector, Pill, Sidebar, Skeleton, WorkspaceHeader } from './ui'
 import { SafetyTrace, SuccessMark, TrendChart } from './viz'
 import { AssessmentsPage } from './assessments'
+import { VitalsPage } from './vitals'
+import { LocationPage } from './location'
 import { DeclineCard, SurakshaPanel } from './safety'
 import { VoiceCheckIn } from './voice'
+import { dueText } from './progressUtil'
 import PrintWorkspace from './print'
 import { GuidedTour } from './tour'
 import { useGuidedTour } from './tourState'
@@ -28,13 +31,31 @@ export default function CaregiverApp({ me, refreshMe, language, savedLanguage, s
   const selected = list.find((p) => p.patient_id === selectedPatientId) || null
 
   // Escalations double as the notification feed.
-  const escalations = useLoad(() => api.escalations(selectedPatientId, { limit: 20 }).then((page) => {
-    setNotifications(page.items.map((e) => ({
+  const escalations = useLoad(() => Promise.all([
+    api.escalations(selectedPatientId, { limit: 20 }),
+    api.assessmentSchedule(selectedPatientId).catch(() => []),
+    api.location(selectedPatientId, 10).catch(() => null),
+  ]).then(([page, due, where]) => {
+    const pname = (list.find((p) => p.patient_id === selectedPatientId)?.full_name || '').split(' ')[0]
+    const dueItems = due.filter((d) => d.status === 'due' || d.status === 'overdue').map((d) => ({
+      id: `due-${selectedPatientId}-${d.kind}-${d.next_due}`,
+      title: T(hi, `${({ adl: 'ADL check', cognitive: 'Memory screen', phq9: 'Mood check' })[d.kind] || 'Check'} due${pname ? ` for ${pname}` : ''}`, `${pname ? `${pname} की ` : ''}${({ adl: 'ADL जाँच', cognitive: 'याददाश्त जाँच', phq9: 'मन की जाँच' })[d.kind] || 'जाँच'} का समय`),
+      message: dueText(d, hi),
+      time: friendlyDate(d.next_due, hi),
+    }))
+    const away = where?.state === 'outside' ? [{
+      id: `away-${selectedPatientId}-${where.device?.outside_since}`,
+      title: T(hi, `${pname || 'Patient'} is outside the safe zone`, `${pname || 'मरीज़'} सुरक्षित दायरे से बाहर हैं`),
+      message: T(hi, 'Open Location to see where they are.', 'वे कहाँ हैं, देखने के लिए लोकेशन खोलें।'),
+      time: where.latest ? timeAgo(where.latest.recorded_at, hi) : '',
+    }] : []
+    setNotifications([...away, ...dueItems, ...page.items.map((e) => ({
       id: e.escalation_id,
       title: `${label(SEVERITY, e.severity, hi)} · ${label(ESC_STATUS, e.status, hi)}`,
       message: e.next_step_message,
       time: timeAgo(e.created_at, hi),
-    })))
+    }))])
+    page.due = due
     return page
   }), selectedPatientId && `${selectedPatientId}:${savedLanguage || me.preferred_language}`)
 
@@ -42,8 +63,8 @@ export default function CaregiverApp({ me, refreshMe, language, savedLanguage, s
   const header = { profileName, profileRole: T(hi, 'Caregiver', 'देखभालकर्ता'), onProfileClick: () => setActive('profile'), onTour: () => setTourOpen(true) }
   const shared = { hi, me, list, selected, selectedPatientId, setSelectedPatientId: setChosenId, setActive, header }
   const labels = hi
-    ? [['overview', 'home', 'ओवरव्यू'], ['profile', 'user', 'प्रोफ़ाइल'], ['checkin', 'check', 'दैनिक चेक-इन'], ['assessments', 'chart', 'आकलन'], ['assistant', 'chat', 'AI सहायक'], ['reports', 'report', 'रिपोर्ट']]
-    : [['overview', 'home', 'Overview'], ['profile', 'user', 'Care profiles'], ['checkin', 'check', 'Daily check-in'], ['assessments', 'chart', 'Assessments'], ['assistant', 'chat', 'AI assistant'], ['reports', 'report', 'Reports']]
+    ? [['overview', 'home', 'ओवरव्यू'], ['profile', 'user', 'प्रोफ़ाइल'], ['checkin', 'check', 'दैनिक चेक-इन'], ['vitals', 'pulse', 'वाइटल्स'], ['assessments', 'chart', 'आकलन'], ['location', 'pin', 'लोकेशन'], ['assistant', 'chat', 'AI सहायक'], ['reports', 'report', 'रिपोर्ट']]
+    : [['overview', 'home', 'Overview'], ['profile', 'user', 'Care profiles'], ['checkin', 'check', 'Daily check-in'], ['vitals', 'pulse', 'Vitals'], ['assessments', 'chart', 'Assessments'], ['location', 'pin', 'Location'], ['assistant', 'chat', 'AI assistant'], ['reports', 'report', 'Reports']]
 
   let body
   if (patients.error && !patients.data) body = <><WorkspaceHeader title="iSmritiCare" subtitle="" {...header} /><ErrorNote error={patients.error} onRetry={patients.reload} /></>
@@ -53,6 +74,8 @@ export default function CaregiverApp({ me, refreshMe, language, savedLanguage, s
   else if (active === 'profile') body = <Profiles {...shared} refreshMe={refreshMe} reloadPatients={patients.reload} />
   else if (active === 'checkin') body = <CheckIn key={selectedPatientId} {...shared} onEscalation={escalations.reload} />
   else if (active === 'assessments') body = <div data-tour="assessment-tools"><AssessmentsPage key={selectedPatientId} {...shared} /></div>
+  else if (active === 'vitals') body = <VitalsPage key={selectedPatientId} {...shared} />
+  else if (active === 'location') body = <LocationPage key={selectedPatientId} {...shared} />
   else if (active === 'assistant') body = <Assistant key={selectedPatientId} {...shared} language={language} onEscalation={escalations.reload} />
   else body = <Reports {...shared} />
 
@@ -96,7 +119,7 @@ function Overview({ hi, me, list, selected, selectedPatientId, setSelectedPatien
           ? <Empty>{T(hi, 'No check-ins in the last two weeks. Add today’s to start the chart.', 'पिछले दो हफ़्तों में कोई चेक-इन नहीं। चार्ट शुरू करने के लिए आज का चेक-इन जोड़ें।')}</Empty>
           : <TrendChart days={days} logs={logs.data?.items || []} escalations={escalations.data?.items || []} planApprovedAt={plan.data?.[0]?.approved_at} hi={hi} />}
       </section>
-      <section className="panel quick-panel"><div className="panel-head"><div><span className="eyebrow">{T(hi, 'Quick actions', 'जल्दी शुरू करें')}</span><h2>{T(hi, 'What would you like to do?', 'आज क्या करें?')}</h2></div></div><button className="quick-action" onClick={() => setActive('checkin')}><span className="quick-icon green"><Icon name="check" /></span><span><strong>{T(hi, 'Complete daily check-in', 'दैनिक चेक-इन')}</strong><small>{T(hi, 'About 2 minutes', 'लगभग 2 मिनट')}</small></span><Icon name="chevron" size={18} /></button><button className="quick-action" onClick={() => setActive('assistant')}><span className="quick-icon gold"><Icon name="chat" /></span><span><strong>{T(hi, 'Ask the care assistant', 'सहायक से पूछें')}</strong><small>{T(hi, 'Answers with sources', 'स्रोतों सहित उत्तर')}</small></span><Icon name="chevron" size={18} /></button></section>
+      <section className="panel quick-panel"><div className="panel-head"><div><span className="eyebrow">{T(hi, 'Quick actions', 'जल्दी शुरू करें')}</span><h2>{T(hi, 'What would you like to do?', 'आज क्या करें?')}</h2></div></div>{(escalations.data?.due || []).filter((d) => d.status === 'due' || d.status === 'overdue').map((d) => <button key={d.kind} className="quick-action due" onClick={() => setActive('assessments')}><span className="quick-icon gold"><Icon name="chart" /></span><span><strong>{d.kind === 'adl' ? T(hi, 'ADL check is due', 'ADL जाँच का समय') : d.kind === 'phq9' ? T(hi, 'Mood check is due', 'मन की जाँच का समय') : T(hi, 'Memory screen is due', 'याददाश्त जाँच का समय')}</strong><small>{dueText(d, hi)}</small></span><Icon name="chevron" size={18} /></button>)}<button className="quick-action" onClick={() => setActive('checkin')}><span className="quick-icon green"><Icon name="check" /></span><span><strong>{T(hi, 'Complete daily check-in', 'दैनिक चेक-इन')}</strong><small>{T(hi, 'About 2 minutes', 'लगभग 2 मिनट')}</small></span><Icon name="chevron" size={18} /></button><button className="quick-action" onClick={() => setActive('vitals')}><span className="quick-icon green"><Icon name="pulse" /></span><span><strong>{T(hi, 'Record BP and vitals', 'BP और वाइटल्स दर्ज करें')}</strong><small>{T(hi, 'Lying and standing BP, sugar, weight', 'लेटकर और खड़े होकर BP, शुगर, वज़न')}</small></span><Icon name="chevron" size={18} /></button><button className="quick-action" onClick={() => setActive('assistant')}><span className="quick-icon gold"><Icon name="chat" /></span><span><strong>{T(hi, 'Ask the care assistant', 'सहायक से पूछें')}</strong><small>{T(hi, 'Answers with sources', 'स्रोतों सहित उत्तर')}</small></span><Icon name="chevron" size={18} /></button></section>
     </div>
     <DeclineCard key={`dc-${selectedPatientId}`} patientId={selectedPatientId} hi={hi} name={selected.full_name.split(' ')[0]} />
     <div className="metric-grid">
@@ -261,7 +284,7 @@ function CareTeam({ hi, patientId, canManage }) {
 
   return <section className="panel profile-section">
     <div className="profile-section-heading"><div><span className="eyebrow">{T(hi, 'Care team', 'देखभाल टीम')}</span><h2>{T(hi, 'Who is looking after this patient', 'इस मरीज़ की देखभाल कौन करता है')}</h2></div></div>
-    <ErrorNote error={team.error || error} onRetry={team.error ? team.reload : undefined} />
+    <ErrorNote error={team.error || vaidyas.error || error} onRetry={team.error ? team.reload : vaidyas.error ? vaidyas.reload : undefined} />
     {!team.data ? <Skeleton lines={2} /> : <div className="live-team">
       {team.data.caregivers.map((c) => <div key={c.user_id} className="live-team-row"><div className="avatar">{initials(c.full_name)}</div><div><strong>{c.full_name || '—'}{c.is_me ? T(hi, ' (you)', ' (आप)') : ''}</strong><small>{c.detail} · {c.access_scope}</small></div></div>)}
       {team.data.consultants.map((c) => <div key={c.user_id} className="live-team-row"><div className="avatar vaidya">{initials(c.full_name)}</div><div><strong>{c.full_name || '—'}</strong><small>Vaidya · {c.detail}</small></div></div>)}

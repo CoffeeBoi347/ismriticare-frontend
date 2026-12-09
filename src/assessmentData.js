@@ -222,3 +222,46 @@ export const STRAIN_BANDS = {
       ['Reach out to a caregiver support group, in person or online.', 'किसी देखभालकर्ता सहायता समूह से जुड़ें, आमने-सामने या ऑनलाइन।'],
       ['If you feel hopeless or unsafe, contact a crisis line or someone you trust today.', 'अगर आप निराश या असुरक्षित महसूस करें, तो आज ही किसी हेल्पलाइन या भरोसेमंद व्यक्ति से संपर्क करें।']] },
 }
+
+// Caregiver-reported PHQ-9 about the patient: 9 signs graded 0-3 over the last 2 weeks, plus an unscored
+// question on daily life. Wording from the clinical team's paper tool.
+export const PHQ9_ITEMS = [
+  [['Shows little interest or pleasure in things they usually enjoy', 'Loses interest in hobbies, TV, visitors, prayer or usual activities'],
+    ['जिन चीज़ों में मज़ा आता था, उनमें रुचि या ख़ुशी कम दिखती है', 'शौक, टीवी, मेहमान, पूजा या रोज़ के कामों में मन नहीं लगता']],
+  [['Seems down, tearful, depressed or hopeless', 'Sad mood, crying, or talking as if nothing will get better'],
+    ['उदास, रोते हुए या निराश दिखते हैं', 'उदासी, रोना, या ऐसी बातें कि कुछ ठीक नहीं होगा']],
+  [['Has trouble falling or staying asleep, or sleeps too much', 'Up at night, wakes very early, or sleeps much of the day'],
+    ['नींद आने या टिकने में परेशानी, या बहुत ज़्यादा सोना', 'रात में जागना, बहुत जल्दी उठना, या दिन भर सोना']],
+  [['Seems tired or has little energy', 'Needs more rest, or finds usual tasks too tiring'],
+    ['थके हुए या कम ताक़त वाले लगते हैं', 'ज़्यादा आराम चाहिए, या रोज़ के काम थका देते हैं']],
+  [['Has a poor appetite or overeats', 'Leaves meals unfinished, or eats much more than usual'],
+    ['भूख कम है या बहुत ज़्यादा खाते हैं', 'खाना अधूरा छोड़ते हैं, या सामान्य से बहुत ज़्यादा खाते हैं']],
+  [['Speaks badly of themselves, or feels like a failure or a burden', 'Says things like “I am useless” or “I let everyone down”'],
+    ['अपने बारे में बुरा बोलते हैं, या ख़ुद को बोझ या नाकाम समझते हैं', '“मैं किसी काम का नहीं” या “मैंने सबको निराश किया” जैसी बातें']],
+  [['Has trouble concentrating', 'Cannot follow TV, reading or conversation as before'],
+    ['ध्यान लगाने में परेशानी', 'पहले की तरह टीवी, पढ़ना या बातचीत नहीं समझ पाते']],
+  [['Moves or speaks very slowly, or is unusually restless', 'Slowed down so others notice, or cannot sit still'],
+    ['बहुत धीरे चलते या बोलते हैं, या असामान्य रूप से बेचैन हैं', 'इतने धीमे कि दूसरों को दिखे, या टिककर बैठ नहीं पाते']],
+  [['Talks about being better off dead, or about hurting themselves', 'Any such remark counts, even if said casually'],
+    ['मर जाना बेहतर है, या ख़ुद को चोट पहुँचाने की बात करते हैं', 'ऐसी कोई भी बात गिनें, चाहे यूँ ही कही गई हो']],
+]
+export const PHQ9_GRADES = [['None', 'नहीं'], ['Mild', 'हल्का'], ['Moderate', 'मध्यम'], ['Severe', 'गंभीर']]
+export const PHQ9_GRADE_HELP = [
+  ['Not seen', 'नहीं दिखा'], ['At times, routine not affected', 'कभी-कभी, रोज़ के काम पर असर नहीं'],
+  ['Often, routine affected', 'अक्सर, रोज़ के काम पर असर'], ['Almost always, routine badly affected', 'लगभग हमेशा, रोज़ के काम पर बुरा असर'],
+]
+export const PHQ9_DIFFICULTY_Q = ['Overall, how difficult have these problems made it for them to do usual tasks, look after themselves, or get along with others?',
+  'कुल मिलाकर, इन परेशानियों से उनके लिए रोज़ के काम, अपना ध्यान रखना या दूसरों के साथ निभाना कितना मुश्किल हुआ है?']
+export const PHQ9_DIFFICULTY = [['Not difficult', 'मुश्किल नहीं'], ['Somewhat difficult', 'थोड़ा मुश्किल'], ['Very difficult', 'बहुत मुश्किल'], ['Extremely difficult', 'बेहद मुश्किल']]
+export const PHQ9_BANDS = {
+  minimal: { en: 'Minimal or none', hi: 'बहुत कम या नहीं', tone: 'good',
+    advice: ['No sign of depression right now. Repeat it monthly, since change over time matters most.', 'अभी उदासी के लक्षण नहीं दिखते। हर महीने दोहराएँ, क्योंकि समय के साथ बदलाव सबसे ज़रूरी है।'] },
+  mild: { en: 'Mild', hi: 'हल्का', tone: 'mid',
+    advice: ['Watch and repeat in 2 to 4 weeks. More time outdoors, company and gentle activity often help.', '2 से 4 हफ़्ते में दोहराएँ। बाहर समय बिताना, लोगों का साथ और हल्की गतिविधि अक्सर मदद करती है।'] },
+  moderate: { en: 'Moderate', hi: 'मध्यम', tone: 'warn',
+    advice: ['A doctor should take a closer look. It has been sent to the Vaidya, and you can also show their regular doctor.', 'डॉक्टर को ठीक से देखना चाहिए। इसे वैद्य को भेजा गया है; आप उनके नियमित डॉक्टर को भी दिखा सकते हैं।'] },
+  moderately_severe: { en: 'Moderately severe', hi: 'मध्यम से गंभीर', tone: 'bad',
+    advice: ['Get a prompt assessment from a doctor this week. Pain, thyroid, medicines or a recent loss can also cause this.', 'इसी हफ़्ते डॉक्टर से जाँच करवाएँ। दर्द, थायरॉइड, दवाएँ या हाल का कोई दुःख भी इसका कारण हो सकता है।'] },
+  severe: { en: 'Severe', hi: 'गंभीर', tone: 'bad',
+    advice: ['Urgent: see a doctor in the next day or two. Don’t leave them alone for long.', 'ज़रूरी: अगले एक-दो दिन में डॉक्टर को दिखाएँ। उन्हें ज़्यादा देर अकेला न छोड़ें।'] },
+}
