@@ -109,3 +109,12 @@ export function friendlyDate(day, hi) {
 
 export const moodTone = (m) => ({ calm: 'good', happy: 'good', anxious: 'mid', irritable: 'mid', low: 'low', confused: 'bad' }[m] || 'none')
 export const agitationTone = (a) => ({ none: 'good', mild: 'light', moderate: 'mid', severe: 'bad' }[a] || 'none')
+
+// One "counsellor" role covers psychologists and psychiatrists; the qualification says which.
+export const proTitle = (qualification, hi) => {
+  const q = qualification || ''
+  if (/social work/i.test(q)) return hi ? 'काउंसलर' : 'Counsellor'
+  if (/psychiatry$/i.test(q)) return hi ? 'मनोचिकित्सक' : 'Psychiatrist'
+  if (/psycholog/i.test(q)) return hi ? 'मनोवैज्ञानिक' : 'Psychologist'
+  return hi ? 'काउंसलर' : 'Counsellor'
+}

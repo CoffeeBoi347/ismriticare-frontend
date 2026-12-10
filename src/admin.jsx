@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, errorText } from './api'
 import { useLoad } from './hooks'
-import { ESC_STATUS, SEVERITY, TRIGGERS, humanize, initials, label, severityTone, timeAgo } from './labels'
+import { ESC_STATUS, SEVERITY, TRIGGERS, humanize, initials, label, proTitle, severityTone, timeAgo } from './labels'
 import { Empty, ErrorNote, Icon, Pill, Sidebar, Skeleton, WorkspaceHeader } from './ui'
 import { SuccessMark } from './viz'
 import { GuidedTour } from './tour'
@@ -126,7 +126,7 @@ function Verification({ hi, header, overview }) {
   const items = apps.data || []
   const refresh = () => { apps.reload(); overview.reload() }
   return <>
-    <WorkspaceHeader title={T(hi, 'Verification', 'सत्यापन')} subtitle={T(hi, 'Check each Vaidya (NCISM / state board) and counsellor (RCI) against their register before approving', 'स्वीकृति से पहले हर वैद्य (NCISM / राज्य बोर्ड) और काउंसलर (RCI) को उनके रजिस्टर में जाँचें')} {...header} />
+    <WorkspaceHeader title={T(hi, 'Verification', 'सत्यापन')} subtitle={T(hi, 'Check each Vaidya (NCISM / state board) and psychologist or psychiatrist (RCI or medical council) against their register before approving', 'स्वीकृति से पहले हर वैद्य (NCISM / राज्य बोर्ड) और काउंसलर (RCI) को उनके रजिस्टर में जाँचें')} {...header} />
     <div className="admin-tabs" role="tablist" data-tour="admin-verification">{Object.entries(APP_STATUS).map(([k, [en, hin]]) =>
       <button key={k} role="tab" aria-selected={status === k} className={status === k ? 'active' : ''} onClick={() => setStatus(k)}>{T(hi, en, hin)}</button>)}</div>
     <ErrorNote error={apps.error} onRetry={apps.reload} />
@@ -152,7 +152,7 @@ function ApplicationCard({ a, hi, onDone }) {
     <div className="admin-app-head">
       <div className="avatar">{initials(a.full_name || a.email || '?')}</div>
       <div><h3>{a.full_name || T(hi, 'Name not given', 'नाम नहीं दिया')}</h3><small>{a.email || T(hi, 'email unknown', 'ईमेल अज्ञात')} · {T(hi, 'applied', 'आवेदन')} {timeAgo(a.submitted_at, hi)}</small></div>
-      <Pill tone={a.applies_as === 'counsellor' ? 'blue' : 'green'}>{a.applies_as === 'counsellor' ? T(hi, 'Counsellor', 'काउंसलर') : T(hi, 'Vaidya', 'वैद्य')}</Pill>
+      <Pill tone={a.applies_as === 'counsellor' ? 'blue' : 'green'}>{a.applies_as === 'counsellor' ? proTitle(a.qualification, hi) : T(hi, 'Vaidya', 'वैद्य')}</Pill>
       <Pill tone={a.status === 'approved' ? 'green' : a.status === 'rejected' ? 'red' : 'gold'}>{T(hi, statusEn, statusHi)}</Pill>
     </div>
     <dl className="admin-kv">
@@ -181,7 +181,7 @@ function ApplicationCard({ a, hi, onDone }) {
         : <div className="admin-decide">
           <label>{T(hi, 'Note for the record (optional)', 'रिकॉर्ड के लिए टिप्पणी (वैकल्पिक)')}<input value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} placeholder={T(hi, 'e.g. Verified on MCIM register, 7 Dec', 'जैसे: MCIM रजिस्टर में जाँचा, 7 दिसंबर')} /></label>
           <div className="live-actions">
-            <button className="primary-btn" disabled={busy} onClick={() => decide(() => api.approveApplication(a.application_id, note.trim()))}><Icon name="check" size={17} /> {a.applies_as === 'counsellor' ? T(hi, 'Approve as counsellor', 'काउंसलर के रूप में स्वीकृत करें') : T(hi, 'Approve as Vaidya', 'वैद्य के रूप में स्वीकृत करें')}</button>
+            <button className="primary-btn" disabled={busy} onClick={() => decide(() => api.approveApplication(a.application_id, note.trim()))}><Icon name="check" size={17} /> {a.applies_as === 'counsellor' ? T(hi, `Approve as ${proTitle(a.qualification).toLowerCase()}`, `${proTitle(a.qualification, true)} के रूप में स्वीकृत करें`) : T(hi, 'Approve as Vaidya', 'वैद्य के रूप में स्वीकृत करें')}</button>
             <button className="secondary-btn" disabled={busy} onClick={() => { setRejecting(true); setNote('') }}>{T(hi, 'Reject…', 'अस्वीकार…')}</button>
           </div>
         </div>}

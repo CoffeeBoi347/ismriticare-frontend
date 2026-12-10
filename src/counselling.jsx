@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import { api } from './api'
 import { useLoad } from './hooks'
-import { timeAgo } from './labels'
+import { proTitle, timeAgo } from './labels'
 import { Empty, ErrorNote, Icon, Pill, Sidebar, Skeleton, WorkspaceHeader } from './ui'
 
 const T = (hi, en, hindi) => (hi ? hindi : en)
@@ -54,7 +54,7 @@ function ActiveRequest({ r, hi, onChange }) {
   return <div className="cs-active">
     <div className="cs-status"><StatusPill s={r.status} hi={hi} /><small>{T(hi, 'Asked', 'अनुरोध')} {timeAgo(r.created_at, hi)}</small></div>
     {r.status === 'open' && <p>{T(hi, 'We are matching you with a counsellor who speaks your language. They will call you at the time you chose.', 'हम आपकी भाषा बोलने वाले काउंसलर से आपको जोड़ रहे हैं। वे आपके चुने समय पर कॉल करेंगे।')}</p>}
-    {r.counsellor && <p className="cs-who"><b>{r.counsellor.full_name}</b>{r.counsellor.qualification ? ` · ${r.counsellor.qualification}` : ''}</p>}
+    {r.counsellor && <p className="cs-who"><b>{r.counsellor.full_name}</b> · {proTitle(r.counsellor.qualification, hi)}{r.counsellor.qualification ? ` (${r.counsellor.qualification})` : ''}</p>}
     {r.status === 'assigned' && <p>{T(hi, 'Your counsellor will contact you to fix a time.', 'आपके काउंसलर समय तय करने के लिए संपर्क करेंगे।')}</p>}
     {r.status === 'scheduled' && r.scheduled_at && <p className="cs-when"><Icon name="calendar" size={18} /> {when(r.scheduled_at, hi)} · {pair(MODES[r.preferred_mode], hi)}</p>}
     <ErrorNote error={error} />
@@ -98,10 +98,11 @@ export default function CounsellorApp({ me, language, setLanguage, goHome, onSig
   const hi = language === 'hi'
   const [active, setActive] = useState('sessions')
   const reqs = useLoad(() => api.counsellorRequests(), me.user_id)
+  const app = useLoad(() => api.myApplication().catch(() => null), `app:${me.user_id}`)
   const items = reqs.data || []
   const upcoming = items.filter((r) => ['assigned', 'scheduled'].includes(r.status))
   const past = items.filter((r) => !['assigned', 'scheduled'].includes(r.status))
-  const header = { profileName: me.full_name || me.email, profileRole: T(hi, 'Counsellor', 'काउंसलर') }
+  const header = { profileName: me.full_name || me.email, profileRole: proTitle(app.data?.qualification, hi) }
   return <div className="workspace"><Sidebar items={[['sessions', 'chat', T(hi, 'Caregivers', 'देखभालकर्ता')]]} active={active} setActive={setActive} language={language} setLanguage={setLanguage} goHome={goHome} onSignOut={onSignOut} />
     <main className="workspace-main">
       <WorkspaceHeader title={T(hi, 'Caregivers matched with you', 'आपसे जुड़े देखभालकर्ता')} subtitle={T(hi, 'Family caregivers of people with dementia. You see what they chose to share, never patient records.', 'डिमेंशिया मरीज़ों के परिवार वाले। आपको सिर्फ़ वही दिखता है जो उन्होंने साझा किया, मरीज़ का रिकॉर्ड नहीं।')} {...header} />
@@ -172,11 +173,11 @@ function AdminRequest({ r, hi, counsellors, onDone }) {
     <div className="admin-app-head"><div className="avatar">{(r.caregiver_name || '?').slice(0, 1)}</div>
       <div><h3>{r.caregiver_name || T(hi, 'Caregiver', 'देखभालकर्ता')}</h3><small>{timeAgo(r.created_at, hi)} · {r.preferred_language === 'hi' ? 'हिन्दी' : 'English'} · {pair(MODES[r.preferred_mode], hi)}</small></div><StatusPill s={r.status} hi={hi} /></div>
     {r.burnout_shared?.band === 'high' && <p className="cs-priority"><Icon name="alert" size={15} /> {T(hi, `High caregiver burden (${r.burnout_shared.score}/48): match soon`, `ज़्यादा बोझ (${r.burnout_shared.score}/48): जल्दी जोड़ें`)}</p>}
-    {r.scheduled_at && <p className="cs-when"><Icon name="calendar" size={16} /> {when(r.scheduled_at, hi)} · {r.counsellor?.full_name}</p>}
+    {r.scheduled_at && <p className="cs-when"><Icon name="calendar" size={16} /> {when(r.scheduled_at, hi)} · {r.counsellor?.full_name} ({proTitle(r.counsellor?.qualification, hi)})</p>}
     {['open', 'assigned'].includes(r.status) && <div className="cs-row cs-schedule">
       <label>{T(hi, 'Counsellor', 'काउंसलर')}<select value={pick} onChange={(e) => setPick(e.target.value)}>
         <option value="">{T(hi, 'Choose…', 'चुनें…')}</option>
-        {counsellors.map((c) => <option key={c.user_id} value={c.user_id}>{c.full_name}{c.qualification ? ` · ${c.qualification}` : ''}</option>)}</select></label>
+        {counsellors.map((c) => <option key={c.user_id} value={c.user_id}>{c.full_name} · {proTitle(c.qualification, hi)}</option>)}</select></label>
       <button className="primary-btn" disabled={busy || !pick || pick === r.counsellor?.user_id} onClick={assign}>{r.counsellor ? T(hi, 'Re-match', 'फिर से जोड़ें') : T(hi, 'Match', 'जोड़ें')}</button>
     </div>}
     <ErrorNote error={error} />

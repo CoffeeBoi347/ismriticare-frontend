@@ -1357,7 +1357,7 @@ h3.as-band { margin: 0; font-size: 20px; color: var(--ink); }
 
 /* ===================================================================== phones: less clutter (Dec 10)
    5-slot bottom bar with labels + a "More" sheet; header keeps only bell, tour and profile. */
-.nav-more, .more-sheet, .more-scrim { display: none; }
+.sidebar nav .nav-more, .more-sheet, .more-scrim { display: none; }
 @media (max-width: 640px) {
   .sidebar { height: calc(66px + env(safe-area-inset-bottom)); padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); }
   .sidebar nav { gap: 0; }
