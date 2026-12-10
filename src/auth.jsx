@@ -15,8 +15,10 @@ const COUNCILS = [
 ]
 const EMPTY_VAIDYA = { applies_as: 'vaidya', qualification: 'BAMS', registration_number: '', council: '', experience_years: '', clinic: '' }
 // Psychologists / psychotherapists who counsel caregivers register with the Rehabilitation Council of India.
-const COUNSELLOR_QUALIFICATIONS = ['M.Phil Clinical Psychology', 'PsyD / PhD Clinical Psychology', 'M.Phil Psychiatric Social Work', 'MA / MSc Psychology + PG Diploma in Counselling']
-const EMPTY_COUNSELLOR = { applies_as: 'counsellor', qualification: COUNSELLOR_QUALIFICATIONS[0], registration_number: '', council: 'Rehabilitation Council of India', experience_years: '', clinic: '' }
+const COUNSELLOR_QUALIFICATIONS = ['M.Phil Clinical Psychology', 'PsyD / PhD Clinical Psychology', 'MD / DNB Psychiatry', 'M.Phil Psychiatric Social Work', 'MA / MSc Psychology + PG Diploma in Counselling']
+const RCI = 'Rehabilitation Council of India'
+const isPsychiatrist = (q) => /psychiatry$/i.test(q || '') && !/social/i.test(q || '')
+const EMPTY_COUNSELLOR = { applies_as: 'counsellor', qualification: COUNSELLOR_QUALIFICATIONS[0], registration_number: '', council: RCI, experience_years: '', clinic: '' }
 const RESEND_SECONDS = 60
 
 /** Clean up a Vaidya application form for the API / signup metadata. */
@@ -65,14 +67,23 @@ function AuthShell({ goHome, children, story }) {
 }
 
 function VaidyaFields({ value, onChange }) {
-  const set = (key) => (e) => onChange({ ...value, [key]: e.target.value })
+  const set = (key) => (e) => {
+    const next = { ...value, [key]: e.target.value }
+    // psychiatrists register with a medical council, psychologists with the RCI: swap the default if untouched
+    if (key === 'qualification' && value.applies_as === 'counsellor') {
+      if (isPsychiatrist(next.qualification) && next.council === RCI) next.council = ''
+      if (!isPsychiatrist(next.qualification) && !next.council) next.council = RCI
+    }
+    onChange(next)
+  }
   const counsellor = value.applies_as === 'counsellor'
+  const psychiatrist = counsellor && isPsychiatrist(value.qualification)
   const quals = counsellor ? COUNSELLOR_QUALIFICATIONS : QUALIFICATIONS
   return <fieldset className="vaidya-fields">
     <legend>Your practice details</legend>
     <label>Qualification<select value={value.qualification} onChange={set('qualification')} required>{quals.map((q) => <option key={q}>{q}</option>)}</select></label>
-    <label>{counsellor ? 'RCI registration (CRR) number' : 'Registration number'}<input value={value.registration_number} onChange={set('registration_number')} required minLength={3} maxLength={40} pattern="[A-Za-z0-9][A-Za-z0-9/\-. ]*" title="Letters, numbers, / - . and spaces" placeholder="As printed on your registration certificate" /></label>
-    <label>Registering council or board<input list={counsellor ? undefined : 'ayur-councils'} value={value.council} onChange={set('council')} required minLength={2} maxLength={120} placeholder={counsellor ? 'Rehabilitation Council of India' : 'e.g. Maharashtra Council of Indian Medicine'} /></label>
+    <label>{psychiatrist ? 'Medical registration number' : counsellor ? 'RCI registration (CRR) number' : 'Registration number'}<input value={value.registration_number} onChange={set('registration_number')} required minLength={3} maxLength={40} pattern="[A-Za-z0-9][A-Za-z0-9/\-. ]*" title="Letters, numbers, / - . and spaces" placeholder="As printed on your registration certificate" /></label>
+    <label>Registering council or board<input list={counsellor ? undefined : 'ayur-councils'} value={value.council} onChange={set('council')} required minLength={2} maxLength={120} placeholder={psychiatrist ? 'e.g. Maharashtra Medical Council or NMC' : counsellor ? RCI : 'e.g. Maharashtra Council of Indian Medicine'} /></label>
     <datalist id="ayur-councils">{COUNCILS.map((c) => <option key={c} value={c} />)}</datalist>
     <div className="vaidya-row">
       <label>Years in practice<input type="number" min="0" max="70" inputMode="numeric" value={value.experience_years} onChange={set('experience_years')} placeholder="Optional" /></label>
@@ -163,7 +174,7 @@ export function AuthPage({ language, onAuthenticated, goHome }) {
 
   const heading = {
     signin: ['Welcome back', 'Sign in with your email or mobile number and password.'],
-    signup: ['Create your account', accountType === 'vaidya' ? 'Vaidya accounts are verified by our team before they can see patients.' : accountType === 'counsellor' ? 'Counsellor accounts are verified against the RCI register before caregivers are matched with you.' : 'Start with your email address or mobile number.'],
+    signup: ['Create your account', accountType === 'vaidya' ? 'Vaidya accounts are verified by our team before they can see patients.' : accountType === 'counsellor' ? 'Counsellor accounts are verified against the RCI or medical council register before caregivers are matched with you.' : 'Start with your email address or mobile number.'],
     otp: ['Sign in with a code', codeSent ? 'Enter the code we just sent you.' : 'We\'ll send a one-time code. No password needed.'],
     forgot: ['Reset your password', 'Enter your account email and we\'ll send you a reset link.'],
   }[mode]
@@ -187,7 +198,7 @@ export function AuthPage({ language, onAuthenticated, goHome }) {
       {mode === 'signup' && <div className="account-type" role="radiogroup" aria-label="Account type">
         <button type="button" role="radio" aria-checked={accountType === 'caregiver'} className={accountType === 'caregiver' ? 'active' : ''} onClick={() => chooseType('caregiver')}><Icon name="heart" size={18} /><span><strong>Family caregiver</strong><small>Care for a parent or relative</small></span></button>
         <button type="button" role="radio" aria-checked={accountType === 'vaidya'} className={accountType === 'vaidya' ? 'active' : ''} onClick={() => chooseType('vaidya')}><Icon name="shield" size={18} /><span><strong>Vaidya</strong><small>Registered Ayurveda doctor</small></span></button>
-        <button type="button" role="radio" aria-checked={accountType === 'counsellor'} className={accountType === 'counsellor' ? 'active' : ''} onClick={() => chooseType('counsellor')}><Icon name="chat" size={18} /><span><strong>Counsellor</strong><small>Psychologist for caregivers</small></span></button>
+        <button type="button" role="radio" aria-checked={accountType === 'counsellor'} className={accountType === 'counsellor' ? 'active' : ''} onClick={() => chooseType('counsellor')}><Icon name="chat" size={18} /><span><strong>Counsellor</strong><small>Psychologist or psychiatrist</small></span></button>
       </div>}
 
       {methodTabs}
@@ -295,7 +306,7 @@ export function VerificationScreen({ me, refreshMe, onSignOut, goHome, onContinu
     <h1>{pending ? 'We\'re checking your registration.' : 'We couldn\'t verify your registration.'}</h1>
     <p>{pending
       ? (app.applies_as === 'counsellor'
-        ? 'A member of the iSmritiCare team checks every counsellor against the RCI register before any caregiver is matched with them. This usually takes up to a day.'
+        ? 'A member of the iSmritiCare team checks every counsellor against their council register (RCI or medical) before any caregiver is matched with them. This usually takes up to a day.'
         : 'A member of the iSmritiCare team checks every Vaidya against their council register before they can see any patient. This usually takes up to a day.')
       : 'Check the details below, correct them, and send your application again.'}</p>
   </>
