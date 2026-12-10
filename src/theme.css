@@ -1354,3 +1354,64 @@ h3.as-band { margin: 0; font-size: 20px; color: var(--ink); }
 .cs-schedule { grid-template-columns: minmax(0, 1fr) auto; }
 .cs-schedule .primary-btn { white-space: nowrap; }
 .tracker-pulse { margin: 18px 0; }
+
+/* ===================================================================== phones: less clutter (Dec 10)
+   5-slot bottom bar with labels + a "More" sheet; header keeps only bell, tour and profile. */
+.nav-more, .more-sheet, .more-scrim { display: none; }
+@media (max-width: 640px) {
+  .sidebar { height: calc(66px + env(safe-area-inset-bottom)); padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); }
+  .sidebar nav { gap: 0; }
+  .sidebar nav .nav-extra, .sidebar-bottom { display: none !important; }
+  .sidebar nav .nav-more { display: flex; }
+  .sidebar nav button { flex-direction: column; gap: 3px; height: 56px; border-radius: 12px; }
+  .sidebar nav button span { display: block !important; font-size: 10.5px; font-weight: 600; line-height: 1.1; max-width: 100%;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; }
+  .sidebar nav button.active { background: rgba(255, 255, 255, .1) !important; color: #fff !important; }
+  .sidebar nav button.active::before { left: 30%; right: 30%; }
+
+  .more-scrim { display: block; position: fixed; inset: 0; background: rgba(6, 20, 16, .45); z-index: 40; animation: more-fade .15s ease; }
+  .more-sheet { display: grid; gap: 14px; position: fixed; left: 8px; right: 8px; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 41;
+    background: var(--surface); color: var(--ink); border: 1px solid var(--hair); border-radius: 18px; padding: 14px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .28); animation: more-up .18s ease; max-height: 70dvh; overflow-y: auto; }
+  .more-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .more-grid button { display: grid; justify-items: center; gap: 6px; padding: 14px 6px; border-radius: 14px; border: 1px solid var(--hair);
+    background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; text-align: center; }
+  .more-grid button svg { color: var(--tulsi); }
+  .more-grid button.active { border-color: var(--tulsi); background: var(--tulsi-soft); }
+  .more-settings { display: grid; border-top: 1px solid var(--hair); padding-top: 6px; }
+  .more-settings button { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 6px; border: 0; background: none;
+    color: var(--ink); font: inherit; font-size: 15px; text-align: left; border-radius: 10px; }
+  .more-settings button svg { color: var(--muted); }
+  .more-lang { width: 19px; text-align: center; font-weight: 800; font-size: 13px; color: var(--muted); }
+
+  /* header: one tidy row, theme lives in More */
+  .header-theme { display: none !important; }
+  .workspace-header { align-items: flex-start; gap: 8px; min-height: 0; margin-bottom: 14px; }
+  .workspace-header h1 { font-size: 21px !important; line-height: 1.15; margin: 0; }
+  .workspace-header p { font-size: 13.5px; line-height: 1.35; margin: 4px 0 0; max-width: none; }
+  .header-actions { gap: 6px !important; flex: none; }
+  .header-actions .icon-button, .header-actions .profile-chip { width: 40px; height: 40px; min-width: 40px; padding: 0; justify-content: center; }
+  .header-actions .profile-chip span { width: 32px; height: 32px; font-size: 12px; }
+
+  /* patient picker: one compact row */
+  .patient-selector-bar { flex-direction: row !important; align-items: center !important; min-height: 0; padding: 10px 12px; margin-bottom: 12px; }
+  .patient-selector-bar > .eyebrow { display: none; }
+  .patient-selector-bar label { width: 100%; font-size: 13px; }
+  .patient-selector-bar select { flex: 1; max-width: none !important; height: 42px; font-size: 15px; }
+
+  .panel { border-radius: 18px; }
+  .workspace-main { padding: 14px 12px calc(88px + env(safe-area-inset-bottom)) !important; }
+}
+@keyframes more-up { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes more-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .more-sheet, .more-scrim { animation: none; } }
+@media (max-width: 640px) {
+  .sidebar nav button, .sidebar nav button.active { border: 0 !important; box-shadow: none !important; }
+}
+@media (max-width: 640px) {
+  .vt-due { padding: 14px 16px; gap: 12px; }
+  .vt-due-side { margin-left: 0; width: 100%; justify-items: stretch; }
+  .vt-due-side .primary-btn { width: 100%; justify-content: center; }
+  .vt-diabetic small { text-align: left; }
+  .vt-chip small { display: none; }
+}

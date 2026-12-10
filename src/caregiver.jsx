@@ -79,7 +79,7 @@ export default function CaregiverApp({ me, refreshMe, language, savedLanguage, s
   else if (active === 'assistant') body = <Assistant key={selectedPatientId} {...shared} language={language} onEscalation={escalations.reload} />
   else body = <Reports {...shared} />
 
-  return <div className="workspace"><Sidebar items={labels} active={active} setActive={setActive} language={language} setLanguage={setLanguage} goHome={goHome} onSignOut={onSignOut} /><main className="workspace-main"><div className="view-anim" key={`${active}:${selectedPatientId}`}>{body}</div></main>{tourOpen && <GuidedTour role="caregiver" active={active} setActive={setActive} language={language} onClose={() => setTourOpen(false)} />}</div>
+  return <div className="workspace"><Sidebar items={labels} primary={['overview', 'checkin', 'vitals', 'assistant']} active={active} setActive={setActive} language={language} setLanguage={setLanguage} goHome={goHome} onSignOut={onSignOut} /><main className="workspace-main"><div className="view-anim" key={`${active}:${selectedPatientId}`}>{body}</div></main>{tourOpen && <GuidedTour role="caregiver" active={active} setActive={setActive} language={language} onClose={() => setTourOpen(false)} />}</div>
 }
 
 function NoPatients({ hi, header, setActive }) {

@@ -17,6 +17,7 @@ export const Icon = ({ name, size = 20 }) => {
     sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
     bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',
     menu: 'M4 6h16M4 12h16M4 18h16',
+    help: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01',
     close: 'M6 6l12 12M18 6L6 18',
     logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
     arrow: 'M5 12h14M13 6l6 6-6 6',
@@ -109,7 +110,7 @@ export function WorkspaceHeader({ title, subtitle, notify = true, profileName = 
             {notifications.length > 0 && <button className="notification-clear" onClick={clearNotifications}>Clear all notifications</button>}
           </div>}
         </div>}
-        {onTour && <button type="button" className="icon-button tour-launch" onClick={onTour} aria-label="Take the tour" title="Take the tour"><Icon name="chart" size={18} /><span className="sr-only">Take the tour</span></button>}
+        {onTour && <button type="button" className="icon-button tour-launch" onClick={onTour} aria-label="Take the tour" title="Take the tour"><Icon name="help" size={18} /><span className="sr-only">Take the tour</span></button>}
         {onProfileClick
           ? <button type="button" className="profile-chip profile-chip-button" aria-label="Open profile" onClick={onProfileClick}>{chip}</button>
           : <div className="profile-chip">{chip}</div>}
@@ -125,12 +126,45 @@ export function PatientSelector({ patients, selectedPatientId, setSelectedPatien
   </div>
 }
 
-export function Sidebar({ items, active, setActive, language, setLanguage, goHome, onSignOut }) {
+export function Sidebar({ items, active, setActive, language, setLanguage, goHome, onSignOut, primary }) {
+  // Phones show a 5-slot bottom bar: the main pages, then "More" for the rest, language, theme and sign out.
+  const hi = language === 'hi'
+  const [moreOpen, setMoreOpen] = useState(false)
+  const main = primary || (items.length > 5 ? items.slice(0, 4).map(([k]) => k) : items.map(([k]) => k))
+  const extra = items.filter(([k]) => !main.includes(k))
+  const go = (key) => { setActive(key); setMoreOpen(false) }
+  useEffect(() => {
+    if (!moreOpen) return undefined
+    const close = (e) => { if (e.key === 'Escape') setMoreOpen(false) }
+    document.addEventListener('keydown', close)
+    return () => document.removeEventListener('keydown', close)
+  }, [moreOpen])
+  const signOut = onSignOut || goHome
   return (
     <aside className="sidebar">
       <button className="workspace-logo" onClick={goHome}><LogoMark /><strong>iSmritiCare</strong></button>
-      <nav>{items.map(([key, icon, text]) => <button key={key} className={active === key ? 'active' : ''} aria-label={text} title={text} onClick={() => setActive(key)}><Icon name={icon} size={19} /><span>{text}</span></button>)}</nav>
-      <div className="sidebar-bottom" data-tour="language-theme"><select aria-label="Select language" value={language} onChange={(e) => setLanguage(e.target.value)}><option value="en">English</option><option value="hi">हिन्दी</option></select><button className="lang-toggle" aria-label={language === 'hi' ? 'Switch to English' : 'हिन्दी में बदलें'} onClick={() => setLanguage(language === 'hi' ? 'en' : 'hi')}>{language === 'hi' ? 'EN' : 'हि'}</button><ThemeButton /><button className="sign-out-btn" aria-label={language === 'hi' ? 'साइन आउट' : 'Sign out'} title={language === 'hi' ? 'साइन आउट' : 'Sign out'} onClick={onSignOut || goHome}><Icon name="logout" size={18} /><span>{language === 'hi' ? 'साइन आउट' : 'Sign out'}</span></button></div>
+      <nav>
+        {items.map(([key, icon, text]) => <button key={key} className={`${active === key ? 'active' : ''} ${main.includes(key) ? '' : 'nav-extra'}`} aria-label={text} title={text} onClick={() => go(key)}><Icon name={icon} size={19} /><span>{text}</span></button>)}
+        <button className={`nav-more ${extra.some(([k]) => k === active) || moreOpen ? 'active' : ''}`} aria-label={hi ? 'और' : 'More'} aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}><Icon name="menu" size={19} /><span>{hi ? 'और' : 'More'}</span></button>
+      </nav>
+      <div className="sidebar-bottom" data-tour="language-theme"><select aria-label="Select language" value={language} onChange={(e) => setLanguage(e.target.value)}><option value="en">English</option><option value="hi">हिन्दी</option></select><ThemeButton /><button className="sign-out-btn" aria-label={hi ? 'साइन आउट' : 'Sign out'} title={hi ? 'साइन आउट' : 'Sign out'} onClick={signOut}><Icon name="logout" size={18} /><span>{hi ? 'साइन आउट' : 'Sign out'}</span></button></div>
+      {moreOpen && <>
+        <div className="more-scrim" onClick={() => setMoreOpen(false)} />
+        <div className="more-sheet" role="dialog" aria-label={hi ? 'और विकल्प' : 'More'}>
+          {extra.length > 0 && <div className="more-grid">{extra.map(([key, icon, text]) => <button key={key} className={active === key ? 'active' : ''} onClick={() => go(key)}><Icon name={icon} size={22} /><span>{text}</span></button>)}</div>}
+          <div className="more-settings">
+            <button onClick={() => { setLanguage(hi ? 'en' : 'hi'); setMoreOpen(false) }}><span className="more-lang">{hi ? 'EN' : 'हि'}</span>{hi ? 'Switch to English' : 'हिन्दी में देखें'}</button>
+            <MoreTheme hi={hi} />
+            <button onClick={signOut}><Icon name="logout" size={19} />{hi ? 'साइन आउट' : 'Sign out'}</button>
+          </div>
+        </div>
+      </>}
     </aside>
   )
+}
+
+function MoreTheme({ hi }) {
+  const { theme, toggleTheme } = useContext(ThemeContext)
+  const dark = theme === 'dark'
+  return <button onClick={toggleTheme}><Icon name={dark ? 'sun' : 'moon'} size={19} />{dark ? (hi ? 'लाइट मोड' : 'Light mode') : (hi ? 'डार्क मोड' : 'Dark mode')}</button>
 }
