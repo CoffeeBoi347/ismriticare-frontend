@@ -1,32 +1,54 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
+// Each step opens its screen, then highlights the first *visible* element with that data-tour name
+// (on phones the language/theme step points at the "More" tab instead of the hidden sidebar footer).
+const LANG_STEP = {
+  screen: null, target: 'language-theme', title: 'Make the app comfortable', hiTitle: 'ऐप को अपने अनुसार करें',
+  body: 'Switch between English and Hindi, or light and dark. On a phone these are under More.',
+  hiBody: 'अंग्रेज़ी और हिन्दी, या हल्का और गहरा दृश्य बदलें। फ़ोन पर ये “और” में हैं।',
+}
+
 const STEPS = {
   caregiver: [
-    { screen: 'overview', target: 'patient-picker', title: 'Choose a patient', hiTitle: 'मरीज़ चुनें', body: 'Switch between the people you care for. Their records stay separate.', hiBody: 'जिन लोगों की आप देखभाल करते हैं, उनके बीच बदलें। सभी के रिकॉर्ड अलग रहते हैं।' },
-    { screen: 'overview', target: 'trend-chart', title: 'Notice changes over time', hiTitle: 'समय के साथ बदलाव देखें', body: 'The trend shows recorded sleep, mood, agitation, and alerts. Missing days are not treated as zero.', hiBody: 'रुझान में दर्ज नींद, मनोदशा, बेचैनी और अलर्ट देखें। जिन दिनों का डेटा नहीं है, उन्हें शून्य नहीं माना जाता।' },
-    { screen: 'checkin', target: 'checkin-form', title: 'Record a daily check-in', hiTitle: 'दैनिक चेक-इन दर्ज करें', body: 'A quick check-in helps the family and Vaidya see changes early.', hiBody: 'छोटा चेक-इन परिवार और वैद्य को बदलाव जल्दी देखने में मदद करता है।' },
-    { screen: 'assistant', target: 'assistant-sources', title: 'Ask the care assistant', hiTitle: 'देखभाल सहायक से पूछें', body: 'Answers are source-grounded. Red flags go to the Vaidya, not the AI.', hiBody: 'उत्तर प्रमाणित स्रोतों पर आधारित होते हैं। गंभीर संकेत AI के बजाय वैद्य को भेजे जाते हैं।' },
-    { screen: 'assessments', target: 'assessment-tools', title: 'Use structured assessments', hiTitle: 'आकलन का उपयोग करें', body: 'Record daily living, memory, or Prakriti assessments and follow changes.', hiBody: 'दैनिक काम, याददाश्त या प्रकृति का आकलन दर्ज करें और बदलाव देखें।' },
-    { screen: 'reports', target: 'report-tools', title: 'Print useful care summaries', hiTitle: 'देखभाल सारांश प्रिंट करें', body: 'Create a weekly report, doctor-visit summary, emergency sheet, or QR contact card.', hiBody: 'साप्ताहिक रिपोर्ट, डॉक्टर-सारांश, आपातकालीन पत्र या QR संपर्क कार्ड बनाएँ।' },
-    { screen: 'overview', target: 'language-theme', title: 'Make the app comfortable', hiTitle: 'ऐप को अपने अनुसार करें', body: 'Switch English or Hindi and choose a light or dark display.', hiBody: 'अंग्रेज़ी या हिन्दी चुनें और हल्का या गहरा दृश्य सेट करें।' },
+    { screen: 'overview', target: 'patient-picker', title: 'Choose who you are caring for', hiTitle: 'मरीज़ चुनें', body: 'Switch between the people you care for. Each one has a separate record.', hiBody: 'जिन लोगों की आप देखभाल करते हैं, उनके बीच बदलें। हर किसी का रिकॉर्ड अलग है।' },
+    { screen: 'overview', target: 'trend-chart', title: 'See changes over time', hiTitle: 'समय के साथ बदलाव देखें', body: 'Sleep, mood and agitation for the last 14 days. If the last week looks worse than the month before, a “slow change” card appears and the Vaidya is told.', hiBody: 'पिछले 14 दिन की नींद, मन और बेचैनी। अगर पिछला हफ़्ता पिछले महीने से बुरा दिखे, तो “धीरे-धीरे बदलाव” कार्ड आता है और वैद्य को सूचना जाती है।' },
+    { screen: 'overview', target: 'suraksha', title: 'Suraksha: herb and medicine safety', hiTitle: 'सुरक्षा: जड़ी-बूटी और दवा', body: 'Checks the herbs and medicines in the profile against rules approved by a Vaidya, and warns about risky combinations.', hiBody: 'प्रोफ़ाइल की जड़ी-बूटियों और दवाओं को वैद्य द्वारा स्वीकृत नियमों से जाँचता है और जोखिम वाले मेल पर चेतावनी देता है।' },
+    { screen: 'checkin', target: 'voice-checkin', title: 'Speak the check-in in Hindi', hiTitle: 'चेक-इन बोलकर भरें', body: 'Tap the mic and say something like “raat ko 5 ghante soye, thoda bechain the”. The form fills itself; check it and save.', hiBody: 'माइक दबाएँ और बोलें, जैसे “रात को 5 घंटे सोए, थोड़ा बेचैन थे”। फ़ॉर्म अपने-आप भरेगा; जाँचें और सहेजें।' },
+    { screen: 'vitals', target: 'vitals-due', title: 'Record vitals', hiTitle: 'वाइटल्स दर्ज करें', body: 'BP lying and standing (a big drop means fall risk), sugar, weight, pulse. It shows what is due today, and worrying readings go to the Vaidya.', hiBody: 'लेटकर और खड़े होकर BP (ज़्यादा गिरावट = गिरने का ख़तरा), शुगर, वज़न, नब्ज़। आज क्या बाकी है, यह दिखता है, और चिंताजनक रीडिंग वैद्य को जाती है।' },
+    { screen: 'vitals', target: 'vitals-charts', title: 'Watch the trends', hiTitle: 'रुझान देखें', body: 'One chart per measure. Hover or tap a point for the exact reading; the table below lists every entry.', hiBody: 'हर माप का अलग चार्ट। सटीक रीडिंग के लिए किसी बिंदु पर टैप करें; नीचे की तालिका में हर रीडिंग है।' },
+    { screen: 'assessments', target: 'assessment-tools', title: 'Assessments, including mood', hiTitle: 'आकलन, मन की जाँच समेत', body: 'Daily living (ADL), memory, mood (PHQ-9) and Prakriti. Set each to repeat every 15 or 30 days and you get a reminder.', hiBody: 'दैनिक काम (ADL), याददाश्त, मन (PHQ-9) और प्रकृति। हर 15 या 30 दिन दोहराना चुनें, आपको याद दिलाया जाएगा।' },
+    { screen: 'assessments', target: 'progress', title: 'Follow progress', hiTitle: 'प्रगति देखें', body: 'Scores over time, with the healthy and worrying ranges shaded and the next due date marked.', hiBody: 'समय के साथ स्कोर, अच्छी और चिंता वाली सीमाएँ रंग से, और अगली तारीख़ चिह्नित।' },
+    { screen: 'assessments', target: 'counselling', title: 'Look after yourself too', hiTitle: 'अपना भी ध्यान रखें', body: 'Take the private burnout check, then ask to talk to a verified psychologist or psychiatrist, in Hindi or English.', hiBody: 'निजी बर्नआउट जाँच करें, फिर हिंदी या अंग्रेज़ी में प्रमाणित मनोवैज्ञानिक या मनोचिकित्सक से बात करने को कहें।' },
+    { screen: 'location', target: 'location-map', title: 'Live location and safe zone', hiTitle: 'लाइव लोकेशन और सुरक्षित दायरा', body: 'See where their tracker is and draw a safe zone around home. If they leave it, every caregiver gets an email.', hiBody: 'देखें उनका ट्रैकर कहाँ है और घर के आसपास सुरक्षित दायरा बनाएँ। बाहर जाने पर हर देखभालकर्ता को ईमेल जाता है।' },
+    { screen: 'location', target: 'tracker-setup', title: 'Set up the tracker once', hiTitle: 'ट्रैकर एक बार सेट करें', body: 'Their own phone (scan the QR, tap Start), the free Traccar Client app, or a GPS watch.', hiBody: 'उनका अपना फ़ोन (QR स्कैन करें, शुरू करें दबाएँ), मुफ़्त Traccar Client ऐप, या GPS घड़ी।' },
+    { screen: 'assistant', target: ['assistant-sources', 'assistant-chat'], title: 'Ask the care assistant', hiTitle: 'देखभाल सहायक से पूछें', body: 'Answers come with their sources. If the sources do not support an answer, it says so; red flags go to the Vaidya.', hiBody: 'उत्तर स्रोतों के साथ आते हैं। स्रोतों में उत्तर न हो तो यह साफ़ बताता है; गंभीर संकेत वैद्य को जाते हैं।' },
+    { screen: 'reports', target: 'report-tools', title: 'Print what you need', hiTitle: 'ज़रूरी चीज़ें प्रिंट करें', body: 'Weekly report, doctor-visit summary, emergency sheet and a QR “Find me” card for their wallet.', hiBody: 'साप्ताहिक रिपोर्ट, डॉक्टर-सारांश, आपातकालीन पत्र और जेब के लिए QR “मुझे ढूँढें” कार्ड।' },
+    LANG_STEP,
   ],
   consultant: [
-    { screen: 'reviews', target: 'review-queue', title: 'Start with the review queue', hiTitle: 'समीक्षा कतार से शुरू करें', body: 'Review escalations, unanswered questions, and concerning assessment changes.', hiBody: 'एस्केलेशन, अनुत्तरित प्रश्न और चिंताजनक आकलन बदलाव देखें।' },
-    { screen: 'patients', target: 'patient-list', title: 'Open an assigned patient', hiTitle: 'नियुक्त मरीज़ खोलें', body: 'Patient records bring recent observations and care-team context together.', hiBody: 'मरीज़ के रिकॉर्ड में हाल के अवलोकन और देखभाल टीम की जानकारी एक साथ मिलती है।' },
-    { screen: 'record', target: 'record-profile', title: 'Review the patient record', hiTitle: 'मरीज़ का रिकॉर्ड देखें', body: 'Check the recorded conditions, medicines, allergies, and treating clinician.', hiBody: 'दर्ज स्थितियाँ, दवाएँ, एलर्जी और उपचार करने वाले चिकित्सक देखें।' },
-    { screen: 'record', target: 'record-assessments', title: 'Review assessment history', hiTitle: 'आकलन इतिहास देखें', body: 'Compare the latest ADL, cognitive, and Prakriti assessments with previous results.', hiBody: 'नवीनतम ADL, संज्ञानात्मक और प्रकृति आकलन की तुलना पिछले परिणामों से करें।' },
-    { screen: 'plans', target: 'care-plan-approval', title: 'Review care plans', hiTitle: 'देखभाल योजनाएँ देखें', body: 'Approve or decline a proposed plan before it is shared with the family.', hiBody: 'परिवार से साझा करने से पहले प्रस्तावित योजना स्वीकृत या अस्वीकार करें।' },
-    { screen: 'record', target: 'doctor-summary', title: 'Prepare for a visit', hiTitle: 'मुलाक़ात की तैयारी करें', body: 'Print a concise doctor-visit summary from the patient record.', hiBody: 'मरीज़ के रिकॉर्ड से डॉक्टर-मुलाक़ात का संक्षिप्त सारांश प्रिंट करें।' },
-    { screen: 'overview', target: 'language-theme', title: 'Set your display preferences', hiTitle: 'दृश्य प्राथमिकताएँ चुनें', body: 'Choose English or Hindi and switch light or dark mode.', hiBody: 'अंग्रेज़ी या हिन्दी चुनें और हल्का या गहरा मोड बदलें।' },
+    { screen: 'reviews', target: 'review-queue', title: 'Start with the review queue', hiTitle: 'समीक्षा कतार से शुरू करें', body: 'Emergencies, unanswered questions, score changes, vitals flags, low mood and slow decline, newest first.', hiBody: 'आपात स्थितियाँ, अनुत्तरित प्रश्न, स्कोर बदलाव, वाइटल्स चेतावनी, उदासी और धीमी गिरावट।' },
+    { screen: 'patients', target: 'patient-list', title: 'Open an assigned patient', hiTitle: 'नियुक्त मरीज़ खोलें', body: 'You only see patients assigned to you.', hiBody: 'आपको केवल आपको सौंपे गए मरीज़ दिखते हैं।' },
+    { screen: 'record', target: 'record-profile', title: 'Review the patient record', hiTitle: 'मरीज़ का रिकॉर्ड देखें', body: 'Conditions, medicines, allergies and the treating doctor.', hiBody: 'स्थितियाँ, दवाएँ, एलर्जी और इलाज करने वाले डॉक्टर।' },
+    { screen: 'record', target: 'record-assessments', title: 'Assessment history and charts', hiTitle: 'आकलन इतिहास और चार्ट', body: 'ADL, memory, mood (PHQ-9) and Prakriti, with the trend for each. You can also record one during a visit.', hiBody: 'ADL, याददाश्त, मन (PHQ-9) और प्रकृति, हर एक के रुझान के साथ। मुलाक़ात में ख़ुद भी दर्ज कर सकते हैं।' },
+    { screen: 'record', target: 'record-vitals', title: 'Vitals recorded at home', hiTitle: 'घर पर दर्ज वाइटल्स', body: 'BP lying and standing, sugar, weight and pulse, with flagged readings marked.', hiBody: 'लेटकर और खड़े होकर BP, शुगर, वज़न और नब्ज़, चेतावनी वाली रीडिंग चिह्नित।' },
+    { screen: 'plans', target: 'care-plan-approval', title: 'Care plans with AyurParam', hiTitle: 'AyurParam के साथ देखभाल योजना', body: 'Let AyurParam draft a plan from Prakriti, scores and the last 14 days, with sources. You edit and approve it; Suraksha warnings must be acknowledged.', hiBody: 'AyurParam प्रकृति, स्कोर और पिछले 14 दिनों से स्रोतों के साथ योजना का मसौदा बनाता है। आप बदलें और स्वीकृत करें; सुरक्षा चेतावनियाँ स्वीकारनी होंगी।' },
+    { screen: 'suraksha', target: 'suraksha-rules', title: 'Sign off Suraksha rules', hiTitle: 'सुरक्षा नियम स्वीकृत करें', body: 'Families only see herb and medicine warnings that a Vaidya has approved. Check each rule and its sources here.', hiBody: 'परिवारों को सिर्फ़ वैद्य द्वारा स्वीकृत जड़ी-बूटी और दवा चेतावनियाँ दिखती हैं। यहाँ हर नियम और उसके स्रोत जाँचें।' },
+    { screen: 'record', target: 'doctor-summary', title: 'Prepare for a visit', hiTitle: 'मुलाक़ात की तैयारी करें', body: 'Print a one-page doctor-visit summary.', hiBody: 'एक पेज का डॉक्टर-मुलाक़ात सारांश प्रिंट करें।' },
+    LANG_STEP,
   ],
   admin: [
-    { screen: 'verify', target: 'admin-verification', title: 'Verify Vaidya applications', hiTitle: 'वैद्य आवेदन सत्यापित करें', body: 'Check each application against the relevant council register.', hiBody: 'हर आवेदन को संबंधित परिषद के रजिस्टर में जाँचें।' },
-    { screen: 'safety', target: 'admin-safety', title: 'Monitor safety events', hiTitle: 'सुरक्षा घटनाएँ देखें', body: 'Review open events and prioritize emergencies first.', hiBody: 'खुली घटनाओं की समीक्षा करें और आपात स्थितियों को प्राथमिकता दें।' },
-    { screen: 'users', target: 'admin-users', title: 'Manage access carefully', hiTitle: 'पहुँच सावधानी से प्रबंधित करें', body: 'Check roles and access; new Vaidyas should use the verification flow.', hiBody: 'भूमिकाएँ और पहुँच जाँचें; नए वैद्यों को सत्यापन प्रक्रिया से आना चाहिए।' },
-    { screen: 'audit', target: 'admin-audit', title: 'Trace important actions', hiTitle: 'महत्वपूर्ण कार्यों का रिकॉर्ड देखें', body: 'The audit log records sign-ins, decisions, and changes.', hiBody: 'ऑडिट लॉग में साइन-इन, निर्णय और बदलाव दर्ज होते हैं।' },
-    { screen: 'overview', target: 'admin-overview', title: 'Check system health', hiTitle: 'सिस्टम की स्थिति देखें', body: 'The overview summarizes safety, verification, and service status.', hiBody: 'सारांश में सुरक्षा, सत्यापन और सेवा की स्थिति दिखती है।' },
-    { screen: 'safety', target: 'admin-safety-summary', title: 'Follow up on safety', hiTitle: 'सुरक्षा पर आगे कार्रवाई करें', body: 'Unassigned events need attention because nobody else was notified.', hiBody: 'बिना वैद्य वाली घटनाओं पर ध्यान दें, क्योंकि किसी और को सूचना नहीं गई।' },
-    { screen: 'overview', target: 'language-theme', title: 'Set your display preferences', hiTitle: 'दृश्य प्राथमिकताएँ चुनें', body: 'Choose English or Hindi and switch light or dark mode.', hiBody: 'अंग्रेज़ी या हिन्दी चुनें और हल्का या गहरा मोड बदलें।' },
+    { screen: 'overview', target: 'admin-overview', title: 'Check system health', hiTitle: 'सिस्टम की स्थिति देखें', body: 'Safety, verification, counselling and service status at a glance.', hiBody: 'सुरक्षा, सत्यापन, काउंसलिंग और सेवा की स्थिति एक नज़र में।' },
+    { screen: 'verify', target: 'admin-verification', title: 'Verify professionals', hiTitle: 'पेशेवरों का सत्यापन', body: 'Vaidyas (NCISM or state board) and psychologists or psychiatrists (RCI or medical council). Check each against the register before approving.', hiBody: 'वैद्य (NCISM या राज्य बोर्ड) और मनोवैज्ञानिक या मनोचिकित्सक (RCI या मेडिकल काउंसिल)। स्वीकृति से पहले रजिस्टर में जाँचें।' },
+    { screen: 'counselling', target: 'admin-counselling', title: 'Match caregivers with counsellors', hiTitle: 'देखभालकर्ताओं को काउंसलर से जोड़ें', body: 'Requests with high burnout are marked. Pick a counsellor who speaks their language.', hiBody: 'ज़्यादा बर्नआउट वाले अनुरोध चिह्नित हैं। उनकी भाषा बोलने वाला काउंसलर चुनें।' },
+    { screen: 'safety', target: 'admin-safety', title: 'Monitor safety events', hiTitle: 'सुरक्षा घटनाएँ देखें', body: 'Open emergencies first. Patients with no Vaidya need you, because nobody else was told.', hiBody: 'पहले खुली आपात स्थितियाँ। बिना वैद्य वाले मरीज़ों पर ध्यान दें, क्योंकि किसी और को सूचना नहीं गई।' },
+    { screen: 'users', target: 'admin-users', title: 'Manage access carefully', hiTitle: 'पहुँच सावधानी से प्रबंधित करें', body: 'Check roles and access. New professionals should come through verification.', hiBody: 'भूमिकाएँ और पहुँच जाँचें। नए पेशेवर सत्यापन से आने चाहिए।' },
+    { screen: 'audit', target: 'admin-audit', title: 'Trace important actions', hiTitle: 'महत्वपूर्ण कार्यों का रिकॉर्ड देखें', body: 'Sign-ins, decisions and changes are all logged.', hiBody: 'साइन-इन, निर्णय और बदलाव सब दर्ज होते हैं।' },
+    LANG_STEP,
+  ],
+  counsellor: [
+    { screen: 'sessions', target: 'counsellor-sessions', title: 'Caregivers matched with you', hiTitle: 'आपसे जुड़े देखभालकर्ता', body: 'Each card shows what the caregiver chose to share: their words, contact, preferred time and burnout score. You never see patient records.', hiBody: 'हर कार्ड में वही है जो देखभालकर्ता ने साझा किया: उनकी बात, संपर्क, पसंद का समय और बर्नआउट स्कोर। मरीज़ का रिकॉर्ड नहीं दिखता।' },
+    { screen: 'sessions', target: 'counsellor-sessions', title: 'Book and close sessions', hiTitle: 'सत्र तय करें और पूरा करें', body: 'Pick a time to book it, keep private notes only you can read, and mark it completed afterwards.', hiBody: 'समय चुनकर सत्र तय करें, सिर्फ़ आपके लिए निजी नोट्स रखें, और बाद में पूरा चिह्नित करें।' },
+    LANG_STEP,
   ],
 }
 
@@ -58,7 +80,7 @@ export function GuidedTour({ role, active, setActive, language, onClose }) {
   }, [])
 
   useEffect(() => {
-    if (step.screen && active !== step.screen) {
+    if (step.screen && active !== step.screen && !(step.screen === 'record' && active === 'print-summary')) {
       setActive(step.screen)
       return undefined
     }
@@ -66,13 +88,16 @@ export function GuidedTour({ role, active, setActive, language, onClose }) {
     let retry
     let didScroll = false
     const locate = () => {
-      const target = document.querySelector(`[data-tour="${step.target}"]`)
+      const names = Array.isArray(step.target) ? step.target : [step.target]
+      const target = names.flatMap((n) => [...document.querySelectorAll(`[data-tour="${n}"]`)])
+        .find((el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 })
       if (!target) {
         setRect(null)
         return
       }
       if (!didScroll) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' })
+        const tall = target.getBoundingClientRect().height > window.innerHeight * 0.6
+        target.scrollIntoView({ behavior: 'smooth', block: tall ? 'start' : 'center', inline: 'nearest' })
         didScroll = true
       }
       const bounds = target.getBoundingClientRect()
@@ -99,9 +124,14 @@ export function GuidedTour({ role, active, setActive, language, onClose }) {
   const popupWidth = Math.min(420, window.innerWidth - 24)
   const left = rect ? Math.max(12, Math.min(window.innerWidth - popupWidth - 12, rect.x + rect.width / 2 - popupWidth / 2)) : 12
   const popupHeight = 210
-  const top = rect && rect.y + rect.height + popupHeight + 20 < window.innerHeight
-    ? rect.y + rect.height + 16
-    : rect ? Math.max(12, rect.y - popupHeight - 16) : Math.max(12, window.innerHeight - popupHeight - 16)
+  const below = rect && rect.y + rect.height + popupHeight + 20 < window.innerHeight
+  const above = rect && rect.y - popupHeight - 16 >= 12
+  const rawTop = !rect ? window.innerHeight - popupHeight - 16
+    : below ? rect.y + rect.height + 16
+      : above ? rect.y - popupHeight - 16
+        : window.innerHeight - popupHeight - 16 // tall target: dock the card at the bottom of the screen
+  // always keep the card on screen, even while the page is still scrolling to the target
+  const top = Math.max(12, Math.min(rawTop, window.innerHeight - popupHeight - 12))
 
   return <div className="guided-tour" role="presentation">
     <svg className="guided-tour-backdrop" aria-hidden="true">

@@ -47,7 +47,7 @@ function DueStrip({ d, hi, canWrite, patientId, onChange, onAdd }) {
   const [busy, setBusy] = useState(false)
   const setDiabetic = async (v) => { setBusy(true); try { await api.setDiabetic(patientId, v); onChange() } finally { setBusy(false) } }
   const due = d.due.filter((x) => x.due)
-  return <section className="panel vt-due">
+  return <section className="panel vt-due" data-tour="vitals-due">
     <div className="vt-due-main">
       <h3>{due.length ? T(hi, 'To measure today', 'आज मापना है') : T(hi, 'All caught up for today', 'आज का सब हो गया')}</h3>
       <div className="vt-chips">{d.due.map((x) => <span key={x.item} className={`vt-chip ${x.due ? 'due' : 'done'}`}>
@@ -227,7 +227,7 @@ function ChartShell({ title, sub, legend, summary, empty, children }) {
 
 export function VitalsCharts({ d, hi }) {
   const high = d.diabetic ? 250 : 200
-  return <section className="panel pc-panel">
+  return <section className="panel pc-panel" data-tour="vitals-charts">
     <div className="pc-grid vt-charts">
       <BpChart items={d.items} hi={hi} />
       <LineChart items={d.items} field="blood_sugar" unit="mg/dL" hi={hi} title={T(hi, 'Blood sugar', 'ब्लड शुगर')}
@@ -258,7 +258,7 @@ export function VitalsTable({ items, hi }) {
 export function PatientVitals({ patientId }) {
   const data = useLoad(() => api.vitals(patientId, 90), `vitals:${patientId}`)
   const d = data.data
-  return <section className="panel live-section">
+  return <section className="panel live-section" data-tour="record-vitals">
     <div className="panel-head"><span className="eyebrow">Vitals</span>{d && <small className="live-meta">{d.diabetic ? 'Diabetic: daily sugar' : 'Not diabetic: sugar every 15 days'}</small>}</div>
     <ErrorNote error={data.error} onRetry={data.reload} />
     {!d ? <Skeleton variant="panel" /> : !d.items.length ? <Empty>No vitals recorded yet. The family records them from the Vitals page.</Empty> : <>

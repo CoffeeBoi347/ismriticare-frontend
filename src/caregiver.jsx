@@ -73,7 +73,7 @@ export default function CaregiverApp({ me, refreshMe, language, savedLanguage, s
   else if (active === 'overview') body = <Overview {...shared} escalations={escalations} />
   else if (active === 'profile') body = <Profiles {...shared} refreshMe={refreshMe} reloadPatients={patients.reload} />
   else if (active === 'checkin') body = <CheckIn key={selectedPatientId} {...shared} onEscalation={escalations.reload} />
-  else if (active === 'assessments') body = <div data-tour="assessment-tools"><AssessmentsPage key={selectedPatientId} {...shared} /></div>
+  else if (active === 'assessments') body = <AssessmentsPage key={selectedPatientId} {...shared} />
   else if (active === 'vitals') body = <VitalsPage key={selectedPatientId} {...shared} />
   else if (active === 'location') body = <LocationPage key={selectedPatientId} {...shared} />
   else if (active === 'assistant') body = <Assistant key={selectedPatientId} {...shared} language={language} onEscalation={escalations.reload} />
@@ -539,7 +539,7 @@ function Assistant({ hi, list, selected, selectedPatientId, setSelectedPatientId
     <WorkspaceHeader title={T(hi, 'Care assistant', 'देखभाल सहायक')} subtitle={T(hi, `Source-grounded guidance for ${selected.full_name}`, `${selected.full_name} के लिए स्रोत-सत्यापित मार्गदर्शन`)} {...header} />
     <PatientSelector patients={list} selectedPatientId={selectedPatientId} setSelectedPatientId={setSelectedPatientId} hi={hi} label={T(hi, 'Assistance for', 'सहायता के लिए मरीज़')} />
     <div className="assistant-layout">
-      <section className="assistant-chat">
+      <section className="assistant-chat" data-tour="assistant-chat">
         <div className="chat-messages" ref={scroller}>
           <div className="chat-message bot"><span className="bot-avatar"><Icon name="heart" size={17} /></span><div>{T(hi, 'Hello. I’m the iSmritiCare assistant. I share source-checked general care information — I never diagnose or prescribe.', 'नमस्ते। मैं iSmritiCare सहायक हूँ। मैं स्रोत-सत्यापित सामान्य जानकारी देता हूँ — निदान या दवा नहीं।')}</div></div>
           {thread.loading && !thread.data && <Skeleton lines={3} />}

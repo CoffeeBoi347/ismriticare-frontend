@@ -36,7 +36,7 @@ export function LocationPage({ hi, list, selected, selectedPatientId, setSelecte
     <ErrorNote error={loc.error} onRetry={loc.reload} />
     {!d ? <Skeleton variant="panel" /> : <>
       <StatusBanner d={d} hi={hi} name={name} />
-      <section className="panel lc-map-panel">
+      <section className="panel lc-map-panel" data-tour="location-map">
         <LiveMap d={d} hi={hi} picking={editing} picked={picked} onPick={setPicked} />
         <div className="lc-map-foot">
           <small>{d.latest ? T(hi, `Updated ${timeAgo(d.latest.recorded_at, hi)} · refreshes every 15 s`, `${timeAgo(d.latest.recorded_at, hi)} अपडेट · हर 15 सेकंड में ताज़ा`) : T(hi, 'Waiting for the first position', 'पहली लोकेशन का इंतज़ार')}</small>
@@ -172,7 +172,7 @@ function TrackerSetup({ d, hi, patientId, name, onChange }) {
   const copy = (text, what) => navigator.clipboard?.writeText(text).then(() => { setCopied(what); setTimeout(() => setCopied(''), 1500) })
 
   if (!canManage) return d.device ? <section className="panel lc-setup"><p className="live-meta">{T(hi, `Tracker: ${d.device.label}. Only the managing caregiver can change it.`, `ट्रैकर: ${d.device.label}। इसे सिर्फ़ मुख्य देखभालकर्ता बदल सकते हैं।`)}</p></section> : null
-  return <section className="panel lc-setup">
+  return <section className="panel lc-setup" data-tour="tracker-setup">
     <div className="panel-head"><div><span className="eyebrow">{T(hi, 'Tracker', 'ट्रैकर')}</span>
       <h2>{d.device ? d.device.label : T(hi, 'Set up a tracker', 'ट्रैकर सेट करें')}</h2></div>
       {d.device && <Pill tone={d.stale ? 'gold' : 'green'}>{d.stale ? T(hi, 'No signal', 'सिग्नल नहीं') : T(hi, 'Live', 'चालू')}</Pill>}</div>

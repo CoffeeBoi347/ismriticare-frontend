@@ -358,7 +358,7 @@ export function AssessmentsPage({ hi, list, selected, selectedPatientId, setSele
     <ErrorNote error={all.error} onRetry={all.reload} />
     {!canWrite && <div className="live-note">{T(hi, 'You have view-only access, so you can see results but not record new ones.', 'आपके पास केवल देखने की अनुमति है, इसलिए नया आकलन दर्ज नहीं कर सकते।')}</div>}
     <h2 className="as-group">{T(hi, `About ${name}`, `${name} के बारे में`)}</h2>
-    {!all.data ? <Skeleton variant="panel" /> : <div className="as-tools">{['adl', 'cognitive', 'phq9', 'prakriti'].map(card)}</div>}
+    {!all.data ? <Skeleton variant="panel" /> : <div className="as-tools" data-tour="assessment-tools">{['adl', 'cognitive', 'phq9', 'prakriti'].map(card)}</div>}
     {all.data && ['adl', 'cognitive', 'phq9'].some((k) => byKind(k).length > 0) && <section className="panel pc-panel" data-tour="progress">
       <div className="panel-head"><div><span className="eyebrow">{T(hi, 'Progress over time', 'समय के साथ बदलाव')}</span>
         <h2>{T(hi, `How ${name.split(' ')[0]} is doing, check by check`, `हर जाँच के साथ ${name.split(' ')[0]} की स्थिति`)}</h2></div></div>

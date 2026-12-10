@@ -219,7 +219,7 @@ export function SurakshaRules({ header }) {
   const shown = all.filter((r) => r.status === tab)
   return <>
     <WorkspaceHeader title="Suraksha rules" subtitle="Herb and medicine interactions. Families only see rules you approve." {...header} />
-    <div className="live-note">Each rule was drafted from the linked references. Check the clinical content, the Hindi and the names it matches, then approve. AyurParam can write a plain-language explanation for families; it is only shown once you approve the rule.</div>
+    <div className="live-note" data-tour="suraksha-rules">Each rule was drafted from the linked references. Check the clinical content, the Hindi and the names it matches, then approve. AyurParam can write a plain-language explanation for families; it is only shown once you approve the rule.</div>
     <div className="sr-tabs" role="tablist">{RULE_TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l} <span>{all.filter((r) => r.status === k).length}</span></button>)}</div>
     <ErrorNote error={rules.error} onRetry={rules.reload} />
     {!rules.data && !rules.error && <Skeleton variant="panel" />}

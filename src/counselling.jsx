@@ -6,6 +6,8 @@ import { api } from './api'
 import { useLoad } from './hooks'
 import { proTitle, timeAgo } from './labels'
 import { Empty, ErrorNote, Icon, Pill, Sidebar, Skeleton, WorkspaceHeader } from './ui'
+import { GuidedTour } from './tour'
+import { useGuidedTour } from './tourState'
 
 const T = (hi, en, hindi) => (hi ? hindi : en)
 const STATUS = {
@@ -99,20 +101,24 @@ export default function CounsellorApp({ me, language, setLanguage, goHome, onSig
   const [active, setActive] = useState('sessions')
   const reqs = useLoad(() => api.counsellorRequests(), me.user_id)
   const app = useLoad(() => api.myApplication().catch(() => null), `app:${me.user_id}`)
+  const [tourOpen, setTourOpen] = useGuidedTour(me)
   const items = reqs.data || []
   const upcoming = items.filter((r) => ['assigned', 'scheduled'].includes(r.status))
   const past = items.filter((r) => !['assigned', 'scheduled'].includes(r.status))
-  const header = { profileName: me.full_name || me.email, profileRole: proTitle(app.data?.qualification, hi) }
+  const header = { profileName: me.full_name || me.email, profileRole: proTitle(app.data?.qualification, hi), onTour: () => setTourOpen(true) }
   return <div className="workspace"><Sidebar items={[['sessions', 'chat', T(hi, 'Caregivers', 'देखभालकर्ता')]]} active={active} setActive={setActive} language={language} setLanguage={setLanguage} goHome={goHome} onSignOut={onSignOut} />
     <main className="workspace-main">
       <WorkspaceHeader title={T(hi, 'Caregivers matched with you', 'आपसे जुड़े देखभालकर्ता')} subtitle={T(hi, 'Family caregivers of people with dementia. You see what they chose to share, never patient records.', 'डिमेंशिया मरीज़ों के परिवार वाले। आपको सिर्फ़ वही दिखता है जो उन्होंने साझा किया, मरीज़ का रिकॉर्ड नहीं।')} {...header} />
       <ErrorNote error={reqs.error} onRetry={reqs.reload} />
+      <div data-tour="counsellor-sessions">
       {!reqs.data ? <Skeleton variant="panel" /> : !items.length ? <Empty>{T(hi, 'No caregivers yet. The iSmritiCare team will match caregivers who ask for counselling with you.', 'अभी कोई नहीं। काउंसलिंग माँगने वाले देखभालकर्ताओं को iSmritiCare टीम आपसे जोड़ेगी।')}</Empty> : <>
         <h2 className="as-group">{T(hi, `To schedule or upcoming (${upcoming.length})`, `तय करने हैं या आने वाले (${upcoming.length})`)}</h2>
         <div className="cs-list">{upcoming.map((r) => <SessionCard key={r.request_id} r={r} hi={hi} onChange={reqs.reload} />)}</div>
         {past.length > 0 && <><h2 className="as-group">{T(hi, 'Past', 'पिछले')}</h2><div className="cs-list">{past.map((r) => <SessionCard key={r.request_id} r={r} hi={hi} onChange={reqs.reload} />)}</div></>}
       </>}
+      </div>
     </main>
+    {tourOpen && <GuidedTour role="counsellor" active={active} setActive={setActive} language={language} onClose={() => setTourOpen(false)} />}
   </div>
 }
 
@@ -155,7 +161,7 @@ export function AdminCounselling({ hi, header }) {
   const people = useLoad(() => api.adminCounsellors(), 'counsellors')
   return <>
     <WorkspaceHeader title={T(hi, 'Caregiver counselling', 'देखभालकर्ता काउंसलिंग')} subtitle={T(hi, 'Match each caregiver with a verified counsellor who speaks their language', 'हर देखभालकर्ता को उनकी भाषा बोलने वाले प्रमाणित काउंसलर से जोड़ें')} {...header} />
-    <div className="admin-tabs" role="tablist">{[['active', 'Active', 'सक्रिय'], ['all', 'All', 'सभी']].map(([k, en, h]) =>
+    <div className="admin-tabs" role="tablist" data-tour="admin-counselling">{[['active', 'Active', 'सक्रिय'], ['all', 'All', 'सभी']].map(([k, en, h]) =>
       <button key={k} role="tab" aria-selected={status === k} className={status === k ? 'active' : ''} onClick={() => setStatus(k)}>{T(hi, en, h)}</button>)}</div>
     {people.data && !people.data.length && <div className="live-note">{T(hi, 'No verified counsellors yet. Approve one under Verification (they apply with an RCI registration).', 'अभी कोई प्रमाणित काउंसलर नहीं। सत्यापन में किसी को स्वीकृत करें (वे RCI पंजीकरण से आवेदन करते हैं)।')}</div>}
     <ErrorNote error={reqs.error} onRetry={reqs.reload} />

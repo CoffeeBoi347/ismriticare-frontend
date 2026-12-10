@@ -145,7 +145,7 @@ export function Sidebar({ items, active, setActive, language, setLanguage, goHom
       <button className="workspace-logo" onClick={goHome}><LogoMark /><strong>iSmritiCare</strong></button>
       <nav>
         {items.map(([key, icon, text]) => <button key={key} className={`${active === key ? 'active' : ''} ${main.includes(key) ? '' : 'nav-extra'}`} aria-label={text} title={text} onClick={() => go(key)}><Icon name={icon} size={19} /><span>{text}</span></button>)}
-        <button className={`nav-more ${extra.some(([k]) => k === active) || moreOpen ? 'active' : ''}`} aria-label={hi ? 'और' : 'More'} aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}><Icon name="menu" size={19} /><span>{hi ? 'और' : 'More'}</span></button>
+        <button data-tour="language-theme" className={`nav-more ${extra.some(([k]) => k === active) || moreOpen ? 'active' : ''}`} aria-label={hi ? 'और' : 'More'} aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}><Icon name="menu" size={19} /><span>{hi ? 'और' : 'More'}</span></button>
       </nav>
       <div className="sidebar-bottom" data-tour="language-theme"><select aria-label="Select language" value={language} onChange={(e) => setLanguage(e.target.value)}><option value="en">English</option><option value="hi">हिन्दी</option></select><ThemeButton /><button className="sign-out-btn" aria-label={hi ? 'साइन आउट' : 'Sign out'} title={hi ? 'साइन आउट' : 'Sign out'} onClick={signOut}><Icon name="logout" size={18} /><span>{hi ? 'साइन आउट' : 'Sign out'}</span></button></div>
       {moreOpen && <>
