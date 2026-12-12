@@ -174,7 +174,7 @@ function PatientRecord({ header, patientId, setActive, setPatientId, refreshAll,
     <WorkspaceHeader title={p?.full_name || 'Patient record'} subtitle={p ? `${p.age_years != null ? `${p.age_years} years` : 'Age not recorded'} • ${p.sex.replace('_', ' ')}` : ''} {...header} />
     <ErrorNote error={patient.error || error} onRetry={patient.error ? patient.reload : undefined} />
     <div className="live-actions"><button className="secondary-btn" onClick={() => setActive('patients')}>← All patients</button><button className="secondary-btn" data-tour="doctor-summary" onClick={openPrintSummary}><Icon name="report" size={16} /> Print summary</button><button className="primary-btn" onClick={() => { setPatientId(patientId); setActive('plans') }}>Care plans <Icon name="arrow" size={16} /></button></div>
-    <VaidyaEmergency patientId={patientId} name={p?.full_name?.split(' ')[0]} />
+    {p && <VaidyaEmergency patientId={patientId} name={p.full_name?.split(' ')[0]} />}
     <section className="panel live-section" data-tour="vaidya-trend">
       <span className="eyebrow">Last 14 days</span>
       {!logs.data ? <Skeleton variant="chart" /> : logs.data.items.length
