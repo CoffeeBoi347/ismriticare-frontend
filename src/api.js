@@ -192,4 +192,15 @@ export const api = {
   adminCounselling: (status = 'active') => request('/admin/counselling-requests', { query: { status } }),
   adminCounsellors: () => request('/admin/counsellors'),
   assignCounsellor: (id, counsellorUserId) => request(`/admin/counselling-requests/${enc(id)}/assign`, { method: 'POST', body: { counsellor_user_id: counsellorUserId } }),
+
+  // Escalate emergency + 24x7 desk
+  raiseEmergency: (patientId, body) => request(`/patients/${enc(patientId)}/emergencies`, { method: 'POST', body }),
+  patientEmergencies: (patientId) => request(`/patients/${enc(patientId)}/emergencies`),
+  emergencies: (status = 'open') => request('/emergencies', { query: { status } }),
+  emergency: (id) => request(`/emergencies/${enc(id)}`),
+  emergencyStep: (id, key) => request(`/emergencies/${enc(id)}/steps/${enc(key)}`, { method: 'POST', body: {} }),
+  emergencyScenario: (id, kind) => request(`/emergencies/${enc(id)}/scenario`, { method: 'POST', body: { kind } }),
+  emergencyNote: (id, body) => request(`/emergencies/${enc(id)}/notes`, { method: 'POST', body }),
+  closeEmergency: (id, body) => request(`/emergencies/${enc(id)}/close`, { method: 'POST', body }),
+  cancelEmergency: (id, reason) => request(`/emergencies/${enc(id)}/cancel`, { method: 'POST', body: { reason } }),
 }

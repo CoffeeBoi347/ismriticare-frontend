@@ -10,6 +10,7 @@ import { PatientVitals, VitalsSummary } from './vitals'
 import { DeclineCard, FindingCard, SurakshaPanel, SurakshaRules } from './safety'
 import PrintWorkspace from './print'
 import { GuidedTour } from './tour'
+import { OpenEmergenciesBanner, VaidyaEmergency } from './emergency'
 import { useGuidedTour } from './tourState'
 
 const REVIEW_KIND = { escalation: 'Escalation', abstention: 'Unanswered question', assessment: 'Assessment change', decline: 'Slow decline', vitals: 'Vitals flag' }
@@ -57,6 +58,7 @@ function Overview({ me, header, list, patients, dashboard, openRecord, setActive
   const attention = list.filter((p) => p.open_escalations > 0).slice(0, 6)
   return <>
     <WorkspaceHeader title={`Namaste, ${greetName(me.full_name, 'Vaidya')}`} subtitle="Your patients and review queue" {...header} />
+    <OpenEmergenciesBanner onOpen={openRecord} />
     <ErrorNote error={dashboard.error} onRetry={dashboard.reload} />
     <div className="consultant-stats live-stats">
       <article><span>Assigned patients</span><strong>{d?.assigned_patients ?? '–'}</strong><small>{list.filter((p) => p.open_escalations).length} need attention</small></article>
@@ -172,6 +174,7 @@ function PatientRecord({ header, patientId, setActive, setPatientId, refreshAll,
     <WorkspaceHeader title={p?.full_name || 'Patient record'} subtitle={p ? `${p.age_years != null ? `${p.age_years} years` : 'Age not recorded'} • ${p.sex.replace('_', ' ')}` : ''} {...header} />
     <ErrorNote error={patient.error || error} onRetry={patient.error ? patient.reload : undefined} />
     <div className="live-actions"><button className="secondary-btn" onClick={() => setActive('patients')}>← All patients</button><button className="secondary-btn" data-tour="doctor-summary" onClick={openPrintSummary}><Icon name="report" size={16} /> Print summary</button><button className="primary-btn" onClick={() => { setPatientId(patientId); setActive('plans') }}>Care plans <Icon name="arrow" size={16} /></button></div>
+    <VaidyaEmergency patientId={patientId} name={p?.full_name?.split(' ')[0]} />
     <section className="panel live-section" data-tour="vaidya-trend">
       <span className="eyebrow">Last 14 days</span>
       {!logs.data ? <Skeleton variant="chart" /> : logs.data.items.length

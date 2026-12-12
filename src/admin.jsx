@@ -7,10 +7,12 @@ import { SuccessMark } from './viz'
 import { GuidedTour } from './tour'
 import { useGuidedTour } from './tourState'
 import { AdminCounselling } from './counselling'
+import { EmergencyDesk } from './emergency'
 
 const T = (hi, en, hindi) => (hi ? hindi : en)
 const navItems = (hi) => [
   ['overview', 'home', T(hi, 'Overview', 'सारांश')],
+  ['desk', 'siren', T(hi, 'Emergency desk', 'आपात डेस्क')],
   ['verify', 'shield', T(hi, 'Verification', 'सत्यापन')],
   ['counselling', 'chat', T(hi, 'Counselling', 'काउंसलिंग')],
   ['safety', 'alert', T(hi, 'Safety events', 'सुरक्षा घटनाएँ')],
@@ -30,28 +32,37 @@ export default function AdminApp({ me, language, setLanguage, goHome, onSignOut,
   const [active, setActive] = useState('overview')
   const [tourOpen, setTourOpen] = useGuidedTour(me)
   const overview = useLoad(() => api.adminOverview(), me.user_id)
+  const [sos, setSos] = useState([])
+  useEffect(() => {
+    let alive = true
+    const poll = () => api.emergencies('open').then((d) => { if (alive) setSos(Array.isArray(d) ? d : []) }, () => {})
+    poll()
+    const t = setInterval(poll, 10000)
+    return () => { alive = false; clearInterval(t) }
+  }, [])
   const header = { profileName: me.full_name || me.email || 'Admin', profileRole: T(hi, 'Admin', 'एडमिन'), onTour: () => setTourOpen(true) }
 
   const o = overview.data
   useEffect(() => {
     if (!o) return
-    const items = []
+    const items = sos.map((i) => ({ id: `sos-${i.incident_id}`, title: `${i.code} · ${i.severity === 'red' ? 'RED' : 'AMBER'} · ${i.patient_name || ''}`, message: T(hi, `${i.reason_label}. Open the Emergency desk.`, `${i.reason_label_hi}. आपात डेस्क खोलें।`), time: timeAgo(i.created_at, hi) }))
     if (o.open_emergencies) items.push({ id: 'emergencies', title: T(hi, `${o.open_emergencies} open emergency event(s)`, `${o.open_emergencies} खुली आपात घटनाएँ`), message: T(hi, 'Check the Safety events tab', 'सुरक्षा घटनाएँ टैब देखें'), time: T(hi, 'now', 'अभी') })
     if (o.open_unassigned_escalations) items.push({ id: 'unassigned', title: T(hi, `${o.open_unassigned_escalations} safety event(s) with no Vaidya`, `${o.open_unassigned_escalations} घटनाएँ बिना वैद्य के`), message: T(hi, 'Nobody else was notified', 'किसी और को सूचना नहीं गई'), time: T(hi, 'now', 'अभी') })
     if (o.pending_vaidya_applications) items.push({ id: 'pending', title: T(hi, `${o.pending_vaidya_applications} Vaidya application(s) to verify`, `${o.pending_vaidya_applications} वैद्य आवेदन जाँचने हैं`), message: T(hi, 'Vaidya verification tab', 'वैद्य सत्यापन टैब'), time: T(hi, 'now', 'अभी') })
     setNotifications(items)
-  }, [o, hi, setNotifications])
+  }, [o, sos, hi, setNotifications])
 
   const shared = { me, hi, header, overview, setActive }
   let body
-  if (active === 'verify') body = <Verification {...shared} />
+  if (active === 'desk') body = <EmergencyDesk {...shared} />
+  else if (active === 'verify') body = <Verification {...shared} />
   else if (active === 'safety') body = <Safety {...shared} />
   else if (active === 'counselling') body = <AdminCounselling {...shared} />
   else if (active === 'users') body = <Users {...shared} />
   else if (active === 'audit') body = <AuditLog {...shared} />
   else body = <Overview {...shared} />
 
-  return <div className="workspace admin-workspace"><Sidebar items={navItems(hi)} active={active} setActive={setActive} language={language} setLanguage={setLanguage} goHome={goHome} onSignOut={onSignOut} /><main className="workspace-main">{body}</main>{tourOpen && <GuidedTour role="admin" active={active} setActive={setActive} language={language} onClose={() => setTourOpen(false)} />}</div>
+  return <div className="workspace admin-workspace"><Sidebar items={navItems(hi)} active={active} setActive={setActive} language={language} setLanguage={setLanguage} goHome={goHome} onSignOut={onSignOut} /><main className="workspace-main">{sos.length > 0 && active !== 'desk' && <button className="em-desk-alert" onClick={() => setActive('desk')}><Icon name="siren" size={18} /><strong>{T(hi, `${sos.length} open emergency${sos.length > 1 ? ' incidents' : ''}`, `${sos.length} खुली आपात स्थिति`)}</strong><span>{sos.map((i) => `${i.code} · ${i.patient_name}`).join('  ·  ')}</span><b>{T(hi, 'Open desk', 'डेस्क खोलें')}</b></button>}{body}</main>{tourOpen && <GuidedTour role="admin" active={active} setActive={setActive} language={language} onClose={() => setTourOpen(false)} />}</div>
 }
 
 /* ------------------------------------------------------------------ overview */

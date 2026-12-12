@@ -13,6 +13,7 @@ import { VitalsPage } from './vitals'
 import { LocationPage } from './location'
 import { DeclineCard, SurakshaPanel } from './safety'
 import { VoiceCheckIn } from './voice'
+import { CaregiverEmergency } from './emergency'
 import { dueText } from './progressUtil'
 import PrintWorkspace from './print'
 import { GuidedTour } from './tour'
@@ -35,7 +36,8 @@ export default function CaregiverApp({ me, refreshMe, language, savedLanguage, s
     api.escalations(selectedPatientId, { limit: 20 }),
     api.assessmentSchedule(selectedPatientId).catch(() => []),
     api.location(selectedPatientId, 10).catch(() => null),
-  ]).then(([page, due, where]) => {
+    api.patientEmergencies(selectedPatientId).catch(() => []),
+  ]).then(([page, due, where, emergencies]) => {
     const pname = (list.find((p) => p.patient_id === selectedPatientId)?.full_name || '').split(' ')[0]
     const dueItems = due.filter((d) => d.status === 'due' || d.status === 'overdue').map((d) => ({
       id: `due-${selectedPatientId}-${d.kind}-${d.next_due}`,
@@ -49,7 +51,13 @@ export default function CaregiverApp({ me, refreshMe, language, savedLanguage, s
       message: T(hi, 'Open Location to see where they are.', 'वे कहाँ हैं, देखने के लिए लोकेशन खोलें।'),
       time: where.latest ? timeAgo(where.latest.recorded_at, hi) : '',
     }] : []
-    setNotifications([...away, ...dueItems, ...page.items.map((e) => ({
+    const sos = (Array.isArray(emergencies) ? emergencies : []).filter((i) => i.status === 'open').map((i) => ({
+      id: `sos-${i.incident_id}`,
+      title: T(hi, `Emergency ${i.code}: help is being arranged`, `आपात ${i.code}: मदद की व्यवस्था हो रही है`),
+      message: i.events.length ? (hi ? i.events[i.events.length - 1].family_message_hi : null) || i.events[i.events.length - 1].family_message : '',
+      time: timeAgo(i.created_at, hi),
+    }))
+    setNotifications([...sos, ...away, ...dueItems, ...page.items.map((e) => ({
       id: e.escalation_id,
       title: `${label(SEVERITY, e.severity, hi)} · ${label(ESC_STATUS, e.status, hi)}`,
       message: e.next_step_message,
@@ -111,6 +119,7 @@ function Overview({ hi, me, list, selected, selectedPatientId, setSelectedPatien
         <span><small>{T(hi, 'Open alerts', 'खुले अलर्ट')}</small><strong className={open.length ? 'live-text-red' : 'stable'}>{open.length ? open.length : <><i /> {T(hi, 'None', 'कोई नहीं')}</>}</strong></span>
       </div>
     </div>
+    <CaregiverEmergency key={`em-${selectedPatientId}`} hi={hi} patientId={selectedPatientId} name={selected.full_name.split(' ')[0]} onChange={escalations.reload} />
     <div className="dashboard-grid">
       <section className="panel wellbeing-panel" data-tour="trend-chart">
         <div className="panel-head"><div><span className="eyebrow">{T(hi, 'Last 14 days', 'पिछले 14 दिन')}</span><h2>{T(hi, 'Sleep, mood & agitation', 'नींद, मनोदशा और बेचैनी')}</h2></div></div>
