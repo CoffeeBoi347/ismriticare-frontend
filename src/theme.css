@@ -1559,3 +1559,18 @@ h3.as-band { margin: 0; font-size: 20px; color: var(--ink); }
 }
 .em-incident, .em-strip, .em-family, .em-vaidya { padding: 18px 22px !important; }
 .em-incident { padding-left: 24px !important; }
+
+/* ------------------------------------------------------------------ assistant: suggested questions */
+.chat-suggest { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 14px 0; }
+.chat-suggest button {
+  border: 1.5px solid var(--hair-strong); background: var(--surface); color: var(--ink);
+  border-radius: 999px; padding: 7px 13px; font-size: 13.5px; line-height: 1.2; min-height: 36px; cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.chat-suggest button:hover:not(:disabled) { border-color: var(--tulsi); background: var(--tulsi-soft); }
+.chat-suggest button:focus-visible { outline: 2px solid var(--tulsi); outline-offset: 2px; }
+.chat-suggest button:disabled { opacity: .5; cursor: default; }
+@media (max-width: 640px) {
+  .chat-suggest { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .chat-suggest button { flex: 0 0 auto; }
+}

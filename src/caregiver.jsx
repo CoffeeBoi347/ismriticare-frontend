@@ -27,6 +27,14 @@ export default function CaregiverApp({ me, refreshMe, language, savedLanguage, s
   const [chosenId, setChosenId] = useState(null)
   const [tourOpen, setTourOpen] = useGuidedTour(me)
   const patients = useLoad(() => api.listPatients(), me.user_id)
+
+  useEffect(() => {
+    let last = 0
+    const reloadList = patients.reload
+    const onStale = () => { if (Date.now() - last > 5000) { last = Date.now(); reloadList() } }
+    window.addEventListener('ismriti:patients-stale', onStale)
+    return () => window.removeEventListener('ismriti:patients-stale', onStale)
+  }, [patients.reload])
   const list = patients.data?.items || []
   const selectedPatientId = list.some((p) => p.patient_id === chosenId) ? chosenId : list[0]?.patient_id ?? null
   const selected = list.find((p) => p.patient_id === selectedPatientId) || null
@@ -493,6 +501,14 @@ function CheckIn({ hi, list, selected, selectedPatientId, setSelectedPatientId, 
 }
 
 /* ------------------------------------------------------------------ assistant */
+// Common questions. The full texts match the backend's saved answers (scripts/build_saved_answers.py) and the
+// questions scripts/preflight.py warms, so a tap gets a fast answer and still works if AyurParam is offline.
+const SUGGESTED = [
+  { en: ["Can't sleep at night", "She can't sleep at night, what can we do?"], hi: ['रात में नींद नहीं', 'माँ को रात में नींद नहीं आती, क्या करें?'] },
+  { en: ['Restless in the evening', 'She gets restless and agitated in the evening, what can I do?'], hi: ['शाम को बेचैनी', 'शाम को माँ बेचैन और चिड़चिड़ी हो जाती हैं, क्या करें?'] },
+  { en: ['Repeats questions', 'He asks the same question again and again. What should I do?'], hi: ['बार-बार सवाल', 'वे एक ही सवाल बार-बार पूछते हैं, क्या करें?'] },
+]
+
 function Assistant({ hi, list, selected, selectedPatientId, setSelectedPatientId, header, language, onEscalation }) {
   const conversations = useLoad(() => api.conversations(selectedPatientId), selectedPatientId)
   const [convChoice, setConvChoice] = useState(null) // null = latest, 'new' = start fresh
@@ -562,6 +578,9 @@ function Assistant({ hi, list, selected, selectedPatientId, setSelectedPatientId
             {canManage ? <button onClick={giveConsent}>{T(hi, 'Give consent & ask', 'सहमति दें और पूछें')}</button> : <small>{T(hi, ' Ask the managing caregiver to give consent.', ' मुख्य देखभालकर्ता से सहमति देने को कहें।')}</small>}
           </div>}
           <ErrorNote error={error} />
+        </div>
+        <div className="chat-suggest" role="group" aria-label={T(hi, 'Common questions', 'आम सवाल')}>
+          {SUGGESTED.map((s) => { const [short, full] = s[lang]; return <button key={full} type="button" onClick={() => send(full)} disabled={!!pending} title={full}>{short}</button> })}
         </div>
         <div className="chat-input">
           <input value={question} maxLength={2000} onChange={(e) => setQuestion(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} placeholder={T(hi, 'Ask about care routines…', 'अपना प्रश्न लिखें…')} disabled={!!pending} />
