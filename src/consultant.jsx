@@ -8,6 +8,8 @@ import { SuccessMark, TrendChart } from './viz'
 import { AssessmentSummary, PatientAssessments } from './assessments'
 import { PatientVitals, VitalsSummary } from './vitals'
 import { InvestigationsPanel } from './investigations'
+import { ProtocolPicker } from './protocol'
+import { fillHindiDose, missingDose, protocolLine } from './protocolLines'
 import { DeclineCard, FindingCard, SurakshaPanel, SurakshaRules } from './safety'
 import PrintWorkspace from './print'
 import { GuidedTour } from './tour'
@@ -301,6 +303,15 @@ function PlanForm({ patientId, basedOn, onCancel, onCreated }) {
   const [aiError, setAiError] = useState(null)
   const [warnings, setWarnings] = useState(null)
   const [ack, setAck] = useState(false)
+  const [showProtocol, setShowProtocol] = useState(false)
+  const added = new Set(recs.map((r) => r.protocolItem).filter(Boolean))
+  const addFromProtocol = (it) => {
+    setAck(false)
+    setRecs((rs) => {
+      const blank = rs.length === 1 && !rs[0].text_en.trim() && !rs[0].text_hi.trim()
+      return blank ? [protocolLine(it)] : [...rs, protocolLine(it)]
+    })
+  }
   const setRec = (i, k, v) => { setAck(false); setRecs((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: v } : r))) }
   const planText = () => [title, summary, ...recs.flatMap((r) => [r.text_en, r.text_hi])].filter((x) => x && x.trim()).join(' | ')
   const involving = (fs, where) => (fs || []).filter((f) => f.herb_in === where || f.drug_in === where)
@@ -319,6 +330,8 @@ function PlanForm({ patientId, basedOn, onCancel, onCreated }) {
 
   const submit = async (event) => {
     event.preventDefault()
+    const noDose = missingDose(recs)
+    if (noDose.length) { setError(new Error(`Write the dose and timing for: ${noDose.map((r) => r.text_en.split(' (')[0]).join(', ')}.`)); return }
     setBusy(true); setError(null)
     try {
       const check = await api.surakshaCheck(planText(), patientId)
@@ -326,7 +339,7 @@ function PlanForm({ patientId, basedOn, onCancel, onCreated }) {
       if (involving(check.findings, 'query').some((f) => f.severity !== 'low') && !ack) { setBusy(false); return }
       await api.createCarePlan(patientId, {
         title: title.trim(), summary: summary.trim(), rationale: rationale.trim() || null,
-        recommendations: recs.filter((r) => r.text_en.trim() || r.text_hi.trim()).map((r) => ({ category: r.category, text_en: r.text_en.trim() || null, text_hi: r.text_hi.trim() || null })),
+        recommendations: recs.map(fillHindiDose).filter((r) => r.text_en.trim() || r.text_hi.trim()).map((r) => ({ category: r.category, text_en: r.text_en.trim() || null, text_hi: r.text_hi.trim() || null })),
         source_refs: sourceRefs, based_on_plan_id: basedOn || null, submit: true,
       })
       onCreated()
@@ -335,8 +348,10 @@ function PlanForm({ patientId, basedOn, onCancel, onCreated }) {
   const ctx = ai?.context || {}
   return <form className="panel profile-section" onSubmit={submit}>
     <div className="profile-section-heading"><div><span className="eyebrow">New care plan</span><h2>Propose a plan</h2></div>
-      <button type="button" className="ai-btn" disabled={aiBusy} onClick={draftWithAI}><Icon name="chat" size={17} />{aiBusy ? 'AyurParam is drafting…' : ai ? 'Draft again with AyurParam' : 'Draft with AyurParam'}</button></div>
-    <div className="live-note">No doses or prescriptions in care plans. Approved plans are shown to caregivers as-is.</div>
+      <div className="plan-head-actions"><button type="button" className="secondary-btn pr-open" aria-expanded={showProtocol} onClick={() => setShowProtocol((v) => !v)}><Icon name="flask" size={17} />Add from protocol <span className="pr-hi">· प्रोटोकॉल से जोड़ें</span></button>
+      <button type="button" className="ai-btn" disabled={aiBusy} onClick={draftWithAI}><Icon name="chat" size={17} />{aiBusy ? 'AyurParam is drafting…' : ai ? 'Draft again with AyurParam' : 'Draft with AyurParam'}</button></div></div>
+    <div className="live-note">AyurParam never suggests medicines or doses. Medicines come from the clinic protocol, and you write the dose and timing. Approved plans are shown to caregivers as-is.</div>
+    {showProtocol && <ProtocolPicker added={added} onAdd={addFromProtocol} onClose={() => setShowProtocol(false)} />}
     {aiBusy && <div className="ai-working" role="status"><span className="live-spinner" />Reading the Prakriti, ADL, memory screen and the last 14 days of check-ins, then checking every suggestion against its source. This takes up to a minute on the AI laptop.</div>}
     <ErrorNote error={aiError} />
     {ai && <div className={`ai-notice ${ai.saved ? 'saved' : ''}`}>
@@ -349,7 +364,7 @@ function PlanForm({ patientId, basedOn, onCancel, onCreated }) {
       <label className="profile-wide">Summary<textarea value={summary} onChange={(e) => setSummary(e.target.value)} required maxLength={2000} /></label>
       {recs.map((r, i) => <div className="profile-wide live-rec-row" key={i}>
         <select value={r.category} onChange={(e) => setRec(i, 'category', e.target.value)} aria-label="Category">{Object.entries(PLAN_CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        <input value={r.text_en} onChange={(e) => setRec(i, 'text_en', e.target.value)} maxLength={500} placeholder="Recommendation (English)" />
+        <input value={r.text_en} onChange={(e) => setRec(i, 'text_en', e.target.value)} maxLength={500} placeholder="Recommendation (English)" className={r.protocolItem && /Dose and timing:\s*$/.test(r.text_en) ? 'needs-dose' : ''} autoFocus={!!r.protocolItem && i === recs.length - 1} />
         <input value={r.text_hi} onChange={(e) => setRec(i, 'text_hi', e.target.value)} maxLength={500} placeholder="सुझाव (हिन्दी)" />
         <button type="button" className="secondary-btn" onClick={() => setRecs((rs) => rs.filter((_, j) => j !== i))} disabled={recs.length === 1} aria-label="Remove"><Icon name="trash" size={16} /></button>
         {r.citations?.length > 0 && <small className="ai-cite">Source: {r.citations.map((c) => [c.work, c.section].filter(Boolean).join(' — ')).join('; ')}</small>}

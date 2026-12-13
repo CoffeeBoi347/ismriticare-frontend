@@ -172,6 +172,7 @@ export const api = {
 
   // Vitals
   vitals: (patientId, days = 60) => request(`/patients/${enc(patientId)}/vitals`, { query: { days } }),
+  protocols: () => request('/protocols'),
   investigations: (patientId) => request(`/patients/${enc(patientId)}/investigations`),
   uploadInvestigation: (patientId, body, key) => request(`/patients/${enc(patientId)}/investigations`, { method: 'POST', body, idempotencyKey: key }),
   investigationFile: (patientId, id) => request(`/patients/${enc(patientId)}/investigations/${enc(id)}/file`),

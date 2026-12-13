@@ -21,7 +21,7 @@ export const DECISIONS = {
   in_person_visit: 'In-person visit advised',
   emergency_referral: 'Emergency referral',
 }
-export const PLAN_CATEGORIES = { diet: 'Diet', routine: 'Daily routine', sleep: 'Sleep', activity: 'Activity', herbal_supportive: 'Supportive herbs (no doses)', other: 'Other' }
+export const PLAN_CATEGORIES = { diet: 'Diet', routine: 'Daily routine', sleep: 'Sleep', activity: 'Activity', herbal_supportive: 'Herbs and medicines', other: 'Other' }
 export const RELATIONS = [['Daughter', 'बेटी'], ['Son', 'बेटा'], ['Spouse', 'जीवनसाथी'], ['Sibling', 'भाई/बहन'], ['Other family', 'अन्य परिवार'], ['Professional caregiver', 'पेशेवर देखभालकर्ता']]
 
 // Frontend gender options <-> backend `sex`

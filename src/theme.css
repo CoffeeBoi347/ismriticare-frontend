@@ -1613,3 +1613,45 @@ h3.as-band { margin: 0; font-size: 20px; color: var(--ink); }
   .inv-row { flex-wrap: wrap; }
   .inv-actions { flex-direction: row; width: 100%; flex-wrap: wrap; }
 }
+
+/* ------------------------------------------------------------------ clinic protocol picker */
+.plan-head-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.pr-open { display: inline-flex; align-items: center; gap: 8px; }
+.pr-hi { color: var(--muted); font-weight: 500; }
+.pr-panel { margin: 14px 0; padding: 16px 18px; border: 1.5px solid var(--tulsi); border-radius: 14px; background: var(--surface); }
+.pr-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.pr-head h3 { margin: 4px 0 2px; font-size: 18px; color: var(--ink); }
+.pr-sub { margin: 0; font-size: 13px; color: var(--muted); }
+.pr-group { margin-top: 16px; }
+.pr-group h4 { margin: 0 0 10px; font-size: 15px; color: var(--ink); display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.pr-group h4 small { font-weight: 500; color: var(--muted); font-size: 12.5px; }
+.pr-core { padding: 12px; border-radius: 12px; background: var(--tulsi-soft); }
+.pr-items { display: flex; flex-wrap: wrap; gap: 8px; }
+.pr-core .pr-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.pr-core-item { display: grid; gap: 6px; }
+.pr-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; min-height: 44px;
+  padding: 8px 11px; border: 1.5px solid var(--hair-strong); border-radius: 10px; background: var(--surface); color: var(--ink);
+  font: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
+.pr-item:hover:not(:disabled) { border-color: var(--tulsi); }
+.pr-item:focus-visible { outline: 3px solid var(--haldi); outline-offset: 2px; }
+.pr-item:disabled { cursor: default; }
+.pr-item.is-added { background: var(--tulsi-soft); border-color: var(--tulsi); }
+.pr-item.is-swap { border: 2px solid var(--haldi); background: var(--haldi-soft); }
+.pr-name { display: grid; gap: 1px; font-size: 14px; }
+.pr-name small { color: var(--muted); font-style: italic; font-size: 12px; }
+.pr-tag { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+.pr-tag .pr-hi { color: inherit; font-weight: 600; opacity: .8; }
+.pr-tag.in { background: var(--tulsi-soft); color: var(--tulsi); }
+.pr-tag.out { background: var(--kumkum-soft, #fbe9e6); color: var(--kumkum); }
+.pr-tag.added { background: var(--tulsi); color: #fff; }
+.pr-swaps { display: grid; gap: 6px; padding-left: 14px; border-left: 2px dashed var(--haldi); }
+.pr-swap-label { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; color: var(--ink); }
+.pr-addon { padding: 10px 0; border-top: 1px solid var(--hair); }
+.pr-addon-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin-bottom: 8px; font-size: 14px; color: var(--ink); }
+.pr-for { font-size: 12.5px; color: var(--tulsi); font-weight: 600; }
+.pr-source { margin: 12px 0 0; font-size: 12px; color: var(--muted); }
+input.needs-dose { border-color: var(--haldi) !important; box-shadow: 0 0 0 2px var(--haldi-soft); }
+@media (max-width: 640px) { .pr-head { flex-direction: column; } .pr-core .pr-items { grid-template-columns: 1fr; } }
+.pr-core .pr-items { align-items: start; }
+.pr-head .text-btn { white-space: nowrap; }
+.pr-swap-more { font-size: 12px; color: var(--muted); }
