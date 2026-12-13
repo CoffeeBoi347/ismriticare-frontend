@@ -12,6 +12,7 @@ import { ProtocolPicker } from './protocol'
 import { fillHindiDose, missingDose, protocolLine } from './protocolLines'
 import { DeclineCard, FindingCard, SurakshaPanel, SurakshaRules } from './safety'
 import PrintWorkspace from './print'
+import VaidyaReports from './vaidyaReports'
 import { GuidedTour } from './tour'
 import { OpenEmergenciesBanner, VaidyaEmergency } from './emergency'
 import { useGuidedTour } from './tourState'
@@ -58,7 +59,7 @@ export default function ConsultantApp({ me, language, setLanguage, goHome, onSig
   else if (active === 'print-summary') body = selectedId ? <PrintWorkspace type="doctor" patientId={selectedId} me={me} hi={language === 'hi'} role="consultant" onBack={() => setActive('record')} /> : <Patients {...shared} />
   else if (active === 'plans') body = <Plans {...shared} />
   else if (active === 'suraksha') body = <SurakshaRules {...shared} />
-  else body = <><WorkspaceHeader title="Reports" subtitle="PDF summaries are planned for the next milestone" {...header} /><Empty>Reports are coming soon. Use patient records and timelines for now.</Empty></>
+  else body = <VaidyaReports {...shared} language={language} setLanguage={setLanguage} />
 
   return <div className="workspace consultant-workspace"><Sidebar items={NAV} active={active === 'record' || active === 'print-summary' ? 'patients' : active} setActive={setActive} language={language} setLanguage={setLanguage} goHome={goHome} onSignOut={onSignOut} /><main className="workspace-main"><div className="view-anim" key={`${active}:${selectedId}`}>{body}</div></main>{tourOpen && <GuidedTour role="consultant" active={active} setActive={setActive} language={language} onClose={() => setTourOpen(false)} />}</div>
 }

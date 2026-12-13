@@ -1656,3 +1656,15 @@ input.needs-dose { border-color: var(--haldi) !important; box-shadow: 0 0 0 2px 
 .pr-head .text-btn { white-space: nowrap; }
 .pr-swap-more { font-size: 12px; color: var(--muted); }
 .guided-tour-skipped { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+.vr-caseload { display: grid; gap: 14px; padding: 20px 22px; }
+.vr-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.vr-head h2 { margin: 0 0 4px; }
+.vr-head p { margin: 0; max-width: 56ch; }
+.vr-top { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.vr-top li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; background: var(--surface-2, rgba(127,127,127,.08)); }
+.vr-top li span { color: var(--muted); }
+.vr-top li .live-pill { margin-left: auto; }
+.vr-sub { margin: 22px 0 10px; font-size: 1.05rem; }
+.caseload-table td:nth-child(3) { white-space: nowrap; }
+.caseload-urgent td { background: #fdf1ee; }
+.caseload-notes span { display: block; height: 22px; border-bottom: 1px solid #cad7d1; }

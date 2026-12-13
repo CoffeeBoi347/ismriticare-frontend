@@ -9,6 +9,7 @@ import {
 import { ADL_BANDS, COG_BANDS, DOSHAS } from './assessmentData'
 import { ErrorNote, Icon, Loading } from './ui'
 import { TrendChart } from './viz'
+import { actionText, caseloadRows } from './caseload'
 import { assessmentHistory, averageSleep, compactSleepChange, daysForWeek, latestAssessments, sortedByObservedOn, weekStats } from './reportData'
 
 const EMPTY_LIST = []
@@ -155,7 +156,7 @@ export default function PrintWorkspace({ patientId, me, hi, type, onBack, role =
   </PrintShell>
 }
 
-function PrintShell({ title, language, languageOptions, onLanguageChange, onBack, ready, children }) {
+export function PrintShell({ title, language, languageOptions, onLanguageChange, onBack, ready, children }) {
   return <div className="print-root">
     <div className="print-toolbar">
       <button className="secondary-btn" onClick={onBack}><Icon name="arrow" size={16} /> {T(language, 'Back', 'वापस')}</button>
@@ -448,4 +449,44 @@ function assessmentResult(item, language) {
 
 function listText(items, language) {
   return items?.length ? items.join(', ') : T(language, 'Not recorded', 'दर्ज नहीं')
+}
+
+/* Caseload report for a Vaidya: every assigned patient on one page, most urgent first. */
+export function CaseloadReport({ me, list, dashboard, language, setLanguage, onBack }) {
+  const rows = useMemo(() => caseloadRows(list), [list])
+  const count = (key) => rows.reduce((sum, row) => sum + (row[key] || 0), 0)
+  const quietCount = rows.filter((row) => row.quiet == null || row.quiet > 3).length
+  const langName = (code) => code === 'hi' ? T(language, 'Hindi', 'हिन्दी') : T(language, 'English', 'अंग्रेज़ी')
+  return <PrintShell title={T(language, 'Caseload report', 'मरीज़ों की सूची रिपोर्ट')} language={language}
+    languageOptions={[['en', 'English'], ['hi', 'हिन्दी']]} onLanguageChange={setLanguage} onBack={onBack} ready={rows.length > 0}>
+    <div className="print-pages"><article className="print-page caseload-report">
+      <header className="print-heading">
+        <div><small>{T(language, 'For the Vaidya · from family check-ins, not a diagnosis', 'वैद्य के लिए · परिवार के चेक-इन से, निदान नहीं')}</small><h1>{T(language, 'Caseload report', 'मरीज़ों की सूची रिपोर्ट')}</h1></div>
+        <div className="print-patient-name">{me.full_name || 'Vaidya'}<small>{T(language, `${rows.length} patients · most urgent first`, `${rows.length} मरीज़ · सबसे ज़रूरी पहले`)}</small></div>
+      </header>
+      <section className="print-section">
+        <div className="doctor-metrics">
+          <Stat label={T(language, 'Open alerts', 'खुले अलर्ट')} value={count('open_escalations')} note={T(language, 'across all patients', 'सभी मरीज़ों में')} />
+          <Stat label={T(language, 'Reports to review', 'देखने को रिपोर्ट')} value={count('unreviewed_reports')} note={T(language, 'lab tests, scans, papers', 'जाँच, स्कैन, कागज़')} />
+          <Stat label={T(language, 'Plans to approve', 'स्वीकृति को योजनाएँ')} value={count('pending_plans')} note={dashboard?.open_reviews != null ? T(language, `${dashboard.open_reviews} items in review queue`, `समीक्षा सूची में ${dashboard.open_reviews}`) : ''} />
+          <Stat label={T(language, 'Gone quiet', 'चेक-इन बंद')} value={quietCount} note={T(language, 'no check-in for 3+ days', '3+ दिन से चेक-इन नहीं')} />
+        </div>
+      </section>
+      <section className="print-section">
+        <h2>{T(language, 'Patients', 'मरीज़')}</h2>
+        <table className="print-table caseload-table"><thead><tr>
+          <th>{T(language, 'Patient', 'मरीज़')}</th><th>{T(language, 'Last check-in', 'आख़िरी चेक-इन')}</th><th>{T(language, 'Check-ins (7 days)', 'चेक-इन (7 दिन)')}</th><th>{T(language, 'Next step', 'अगला कदम')}</th>
+        </tr></thead><tbody>{rows.map((row) => <tr key={row.patient_id} className={row.rank === 0 ? 'caseload-urgent' : ''}>
+          <td><strong>{row.full_name}</strong><br /><small>{row.age_years != null ? `${row.age_years} ${T(language, 'yrs', 'वर्ष')} · ` : ''}{langName(row.preferred_language)}</small></td>
+          <td>{row.last_log_on ? formatDate(row.last_log_on, language) : T(language, 'None yet', 'अभी नहीं')}</td>
+          <td>{row.checkins_7d ?? 0}/7</td>
+          <td>{row.actions.length ? row.actions.map((action) => <div key={action[0]}>{actionText(action, language)}</div>) : T(language, 'Routine follow-up', 'सामान्य फ़ॉलो-अप')}</td>
+        </tr>)}</tbody></table>
+      </section>
+      <section className="print-section caseload-notes">
+        <h2>{T(language, 'Notes for this week', 'इस सप्ताह के नोट')}</h2><span /><span /><span />
+      </section>
+      <PrintFooter language={language} />
+    </article></div>
+  </PrintShell>
 }
