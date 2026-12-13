@@ -182,7 +182,7 @@ export function VaidyaEmergency({ patientId, name }) {
 
   if (!open) {
     return <section className="panel em-vaidya-idle" data-tour="escalate-emergency">
-      <div><strong>Something serious on the call?</strong><small>Sends {name || 'this patient'} to the 24×7 desk at once, with the go-file. No approval needed.</small></div>
+      <div><strong>Something serious on the call?</strong><small>Sends {name || 'this patient'} to the care desk at once, with the go-file. No approval needed.</small></div>
       <button className="em-raise" onClick={() => setOpen(true)}><Icon name="siren" size={18} /> Escalate emergency</button>
     </section>
   }
@@ -238,7 +238,7 @@ export function EmergencyDesk({ hi, header }) {
   const live = usePoll(() => api.emergencies(tab), `desk-${tab}`, 4000, 20000, () => tab === 'open')
   useTick(tab === 'open' && (live.items || []).length > 0)
   return <>
-    <WorkspaceHeader title={T(hi, 'Emergency desk', 'आपात डेस्क')} subtitle={T(hi, '24×7 coordination: acknowledge, call the family, dispatch, hand over, follow up', '24×7 समन्वय: स्वीकार करें, परिवार को कॉल, एम्बुलेंस, अस्पताल, फ़ॉलो-अप')} {...header} />
+    <WorkspaceHeader title={T(hi, 'Emergency desk', 'आपात डेस्क')} subtitle={T(hi, 'Coordination: acknowledge, call the family, dispatch, hand over, follow up', 'समन्वय: स्वीकार करें, परिवार को कॉल, एम्बुलेंस, अस्पताल, फ़ॉलो-अप')} {...header} />
     <div className="admin-tabs" role="tablist" data-tour="emergency-desk">{[['open', 'Open', 'खुली'], ['recent', 'Closed', 'बंद']].map(([k, en, h]) =>
       <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{T(hi, en, h)}{k === 'open' && live.items?.length && tab === 'open' ? ` (${live.items.length})` : ''}</button>)}</div>
     <ErrorNote error={live.error} onRetry={live.reload} />

@@ -259,7 +259,7 @@ function Plans({ header, list, selectedId, setPatientId, refreshAll }) {
     <WorkspaceHeader title="Care plans" subtitle={`${name} • caregivers only ever see the approved plan`} {...header} />
     <PatientSelector patients={list} selectedPatientId={selectedId} setSelectedPatientId={setPatientId} hi={false} label="CARE PLAN FOR" />
     <ErrorNote error={error || current.error || proposed.error} />
-    <div className="live-actions"><button className="primary-btn" onClick={() => setCreating(true)} disabled={creating}><Icon name="plus" size={16} /> New plan</button></div>
+    <div className="live-actions"><button className="primary-btn" data-tour="new-plan" onClick={() => setCreating(true)} disabled={creating}><Icon name="plus" size={16} /> New plan</button></div>
     {creating && <PlanForm key={selectedId} patientId={selectedId} basedOn={current.data?.[0]?.plan_id} onCancel={() => setCreating(false)} onCreated={() => { setCreating(false); reload() }} />}
     <div className="live-record" data-tour="care-plan-approval">
       <section className="panel live-section">
