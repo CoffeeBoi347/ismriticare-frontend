@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from './api'
 import { useLoad } from './hooks'
 import { AGITATION, APPETITE, DECISIONS, ESC_STATUS, MOOD, PLAN_CATEGORIES, SEVERITY, SLEEP_QUALITY, TRIGGERS, friendlyDate, greetName, initials, label, lastDays, severityTone, timeAgo } from './labels'
@@ -7,6 +7,7 @@ import { SuccessMark, TrendChart } from './viz'
 
 import { AssessmentSummary, PatientAssessments } from './assessments'
 import { PatientVitals, VitalsSummary } from './vitals'
+import { InvestigationsPanel } from './investigations'
 import { DeclineCard, FindingCard, SurakshaPanel, SurakshaRules } from './safety'
 import PrintWorkspace from './print'
 import { GuidedTour } from './tour'
@@ -21,6 +22,14 @@ export default function ConsultantApp({ me, language, setLanguage, goHome, onSig
   const [patientId, setPatientId] = useState(null)
   const [tourOpen, setTourOpen] = useGuidedTour(me)
   const patients = useLoad(() => api.consultantPatients(), me.user_id)
+
+  useEffect(() => {
+    let last = 0
+    const reloadList = patients.reload
+    const onStale = () => { if (Date.now() - last > 5000) { last = Date.now(); reloadList() } }
+    window.addEventListener('ismriti:patients-stale', onStale)
+    return () => window.removeEventListener('ismriti:patients-stale', onStale)
+  }, [patients.reload])
   const reviews = useLoad(() => api.reviews().then((page) => {
     setNotifications(page.items.map((r) => ({
       id: r.review_id,
@@ -184,6 +193,7 @@ function PatientRecord({ header, patientId, setActive, setPatientId, refreshAll,
     <DeclineCard patientId={patientId} audience="vaidya" name={p?.full_name?.split(' ')[0]} />
     <div data-tour="record-assessments"><PatientAssessments patientId={patientId} /></div>
     <PatientVitals patientId={patientId} />
+    <InvestigationsPanel patientId={patientId} audience="vaidya" name={p?.full_name?.split(' ')[0]} />
     <SurakshaPanel patientId={patientId} audience="vaidya" hi={false} name={p?.full_name?.split(' ')[0]} onOpenRules={() => setActive('suraksha')} />
     <div className="live-record">
       <section className="panel live-section" data-tour="record-profile">

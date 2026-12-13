@@ -56,6 +56,8 @@ export async function request(path, { method = 'GET', body, query, idempotencyKe
   try { json = await res.json() } catch { /* non-JSON body */ }
   if (!res.ok) {
     const e = json?.error || {}
+    // The patient list on screen is out of date (e.g. demo data re-seeded): ask the app to reload it.
+    if (e.code === 'PATIENT_NOT_FOUND' && typeof window !== 'undefined') window.dispatchEvent(new Event('ismriti:patients-stale'))
     throw new ApiError(res.status, e.code || 'HTTP_ERROR', e.message || `Request failed (${res.status}).`, e.details || [], e.request_id)
   }
   return json?.data ?? json
@@ -170,6 +172,11 @@ export const api = {
 
   // Vitals
   vitals: (patientId, days = 60) => request(`/patients/${enc(patientId)}/vitals`, { query: { days } }),
+  investigations: (patientId) => request(`/patients/${enc(patientId)}/investigations`),
+  uploadInvestigation: (patientId, body, key) => request(`/patients/${enc(patientId)}/investigations`, { method: 'POST', body, idempotencyKey: key }),
+  investigationFile: (patientId, id) => request(`/patients/${enc(patientId)}/investigations/${enc(id)}/file`),
+  reviewInvestigation: (patientId, id, note) => request(`/patients/${enc(patientId)}/investigations/${enc(id)}/review`, { method: 'POST', body: { note: note || null } }),
+  deleteInvestigation: (patientId, id) => request(`/patients/${enc(patientId)}/investigations/${enc(id)}`, { method: 'DELETE' }),
   addVitals: (patientId, body) => request(`/patients/${enc(patientId)}/vitals`, { method: 'POST', body }),
   vitalsReading: (patientId, id) => request(`/patients/${enc(patientId)}/vitals/${enc(id)}`),
   setDiabetic: (patientId, diabetic) => request(`/patients/${enc(patientId)}/vitals-settings`, { method: 'PUT', body: { diabetic } }),
